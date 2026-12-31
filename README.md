@@ -13,9 +13,40 @@ limitations, why it matters to me, jargon and where to start reading.
 - **Guess the method**: a quick quiz on each card. You see the problem and pick the approach before you're told.
 - **Method atlas** builds a "problem type → method" map from every card. Browse it by problem or by method.
 - **Weekend queue (🔖)** for papers worth a proper read.
-- Reactions (🔥 🤯 😴), streak, 4-week activity heatmap, archive search.
+- Reactions (🔥 🤯 😴) that tune future picks, streak, 4-week activity heatmap, archive search.
+- Publication month on every card, and "Why you're seeing this" in the deep view.
 - Keyboard: ↑/↓ or j/k, Enter, r, s, Esc.
-- Reading state is stored in the browser. Export/Import is on the **You** tab.
+- Reading state is stored in the browser and, with sync on, in `feedback/`. Export/Import is on the **You** tab.
+
+## Cover images
+
+- Experimental papers: the figure showing the setup, apparatus or a schematic of it.
+- Theory and numerics: a pictorial diagram (schematic, level diagram, circuit, concept sketch).
+- Data plots are never used. Gemini looks at the paper's figures (not just captions) to decide;
+  without it, caption keywords decide.
+- If the paper has no suitable figure, the journal's own feed image is used when there is one
+  (APS key images), and only then generated art.
+
+## Learning from your reactions
+
+Turn on **You → Send reactions to the pipeline** (one-time setup below). Each reaction or save is
+written to `feedback/<device>.json` in this repo, and every daily run recomputes
+`site/data/taste.json` from scratch:
+
+- 🔥 +1, 🤯 +0.8, 🔖 +0.6, 😴 −1, applied to the card's tags and the profile keywords it mentions.
+- A topic counts only after reactions on **2 or more cards**, so one stray tap can't derail the feed.
+- Reactions fade with a **45-day half-life** and are dropped after **180 days**.
+- The learned bonus is capped; `profile.toml` stays the anchor and the three lanes keep variety.
+- Once a week the model rewrites a short taste note (≤80 words) from the previous note plus the
+  last 60 days of reactions only. Preferences survive only while new reactions keep confirming them.
+
+Every LLM call starts fresh with a bounded input (profile, taste note, 24 candidates, one paper),
+so nothing builds up over time. The You tab shows what has been learned.
+
+**Token setup (once per browser):** GitHub → Settings → Developer settings → Personal access
+tokens → **Fine-grained tokens** → Generate new token. Repository access: *Only select
+repositories* → PaperShorts. Permissions: **Contents: Read and write** (nothing else). Paste it on
+the You tab and click Connect. The token is stored only in that browser.
 
 ## How cards are made
 

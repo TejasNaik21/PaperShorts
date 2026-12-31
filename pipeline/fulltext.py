@@ -42,8 +42,10 @@ class _ArxivHTMLParser(HTMLParser):
         if "ltx_bibliography" in cls:
             self._in_bib += 1
         if tag == "figure":
+            # arXiv nests subfigures inside the main figure; treat the outermost one as the figure
+            if self._in_figure == 0:
+                self._current_fig = {"src": "", "caption": ""}
             self._in_figure += 1
-            self._current_fig = {"src": "", "caption": ""}
         elif tag == "img" and self._in_figure and self._current_fig is not None and a.get("src"):
             if not self._current_fig["src"]:
                 self._current_fig["src"] = urljoin(self.base_url, a["src"])
@@ -62,9 +64,10 @@ class _ArxivHTMLParser(HTMLParser):
             self._in_caption = max(0, self._in_caption - 1)
         elif tag == "figure" and self._in_figure:
             self._in_figure -= 1
-            if self._current_fig and self._current_fig["src"]:
-                self.figures.append(self._current_fig)
-            self._current_fig = None
+            if self._in_figure == 0:
+                if self._current_fig and self._current_fig["src"]:
+                    self.figures.append(self._current_fig)
+                self._current_fig = None
         elif tag == "section" and self._in_bib:
             self._in_bib = max(0, self._in_bib - 1)
 
@@ -97,9 +100,12 @@ def arxiv_fulltext(arxiv_id: str) -> dict:
     text = parser.text()
     if len(text) < 2000:  # arXiv returns a short stub page when no HTML render exists
         return {"text": "", "figures": [], "basis": ""}
-    figures = [
-        {"src": f["src"], "caption": re.sub(r"\s+", " ", f["caption"]).strip()[:400]}
-        for f in parser.figures
-        if not f["src"].lower().endswith(".svg")
-    ]
-    return {"text": text[:MAX_CHARS], "figures": figures[:8], "basis": "full text"}
+    # SVGs are kept: arXiv often renders TikZ schematics as SVG, and those are exactly the
+    # diagrams we want on a cover. Browsers display them fine; only the vision check skips them.
+    figures, seen = [], set()
+    for f in parser.figures:
+        if f["src"] in seen:
+            continue
+        seen.add(f["src"])
+        figures.append({"src": f["src"], "caption": re.sub(r"\s+", " ", f["caption"]).strip()[:400]})
+    return {"text": text[:MAX_CHARS], "figures": figures[:10], "basis": "full text"}

@@ -31,6 +31,7 @@
   let isDemo = false;
   let latestDate = "";
   let currentView = "feed";
+  let taste = null;
 
   // ---------- helpers ----------
   const $ = (sel, root = document) => root.querySelector(sel);
@@ -41,13 +42,20 @@
   const addDays = (iso, n) => { const d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() + n); return localDate(d); };
   const dayDiff = (a, b) => Math.round((new Date(a + "T12:00:00") - new Date(b + "T12:00:00")) / 86400000);
   const isRead = (id) => Boolean(store.read[id]);
-  const safeUrl = (u) => (/^https?:\/\//i.test(u || "") ? u : "");
+  const safeUrl = (u) => { u = u || ""; if (u.startsWith("//")) u = "https:" + u; return /^https?:\/\//i.test(u) ? u : ""; };
   function hash(str) { let h = 2166136261; for (const ch of str) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
   function dayLabel(iso) {
     const diff = dayDiff(latestDate, iso);
     if (diff === 0) return "Today";
     if (diff === 1) return "Yesterday";
     return new Date(iso + "T12:00:00").toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+  }
+  function pubMonth(c) {
+    let ym = c.published || "";
+    if (!ym && /^\d{4}\./.test(c.arxiv_id || "")) ym = `20${c.arxiv_id.slice(0, 2)}-${c.arxiv_id.slice(2, 4)}`;
+    const m = /^(\d{4})-(\d{2})/.exec(ym);
+    if (!m) return "";
+    return new Date(Number(m[1]), Number(m[2]) - 1, 15).toLocaleDateString(undefined, { month: "short", year: "numeric" });
   }
   function shortAuthors(a) {
     if (!a || !a.length) return "";
@@ -80,6 +88,7 @@
         isDemo = true;
       } catch { list = []; }
     }
+    try { taste = await getJSON("data/taste.json"); } catch { taste = null; }
     cards = list.sort((a, b) => (b.date.localeCompare(a.date)) || (LANE_ORDER.indexOf(a.lane) - LANE_ORDER.indexOf(b.lane)));
     byId = new Map(cards.map((c) => [c.id, c]));
     const today = localDate();
@@ -91,6 +100,63 @@
     const missed = cards.filter((c) => c.date < latestDate && !isRead(c.id) && dayDiff(latestDate, c.date) <= CARRY_DAYS);
     return [...fresh, ...missed];
   }
+
+  // ---------- feedback sync ----------
+  // Reactions and saves are written to feedback/<device>.json in the GitHub repo, where the daily
+  // pipeline reads them. The token stays in this browser and is sent only to api.github.com.
+  const TOKEN_KEY = "papershorts.ghtoken";
+  const FEEDBACK_DAYS = 180; // older feedback is not sent; the pipeline forgets it anyway
+  const sync = { status: "", timer: null, busy: false };
+  function repoSlug() {
+    if (store.settings.repo) return store.settings.repo;
+    const h = location.hostname;
+    if (h.endsWith(".github.io")) {
+      const repo = location.pathname.split("/").filter(Boolean)[0];
+      if (repo) return `${h.split(".")[0]}/${repo}`;
+    }
+    return "";
+  }
+  function deviceId() {
+    if (!store.settings.device) {
+      store.settings.device = "dev-" + Math.random().toString(36).slice(2, 8);
+      save();
+    }
+    return store.settings.device;
+  }
+  const b64 = (str) => { const bytes = new TextEncoder().encode(str); let bin = ""; bytes.forEach((b) => { bin += String.fromCharCode(b); }); return btoa(bin); };
+  function feedbackPayload() {
+    const cutoff = addDays(localDate(), -FEEDBACK_DAYS);
+    const keep = (obj) => Object.fromEntries(Object.entries(obj).filter(([id]) => !byId.has(id) || byId.get(id).date >= cutoff));
+    return { device: deviceId(), updated: new Date().toISOString(), reactions: keep(store.reactions), saved: keep(store.saved), read: keep(store.read) };
+  }
+  function scheduleSync(delay = 15000) {
+    if (!localStorage.getItem(TOKEN_KEY) || isDemo) return;
+    clearTimeout(sync.timer);
+    sync.timer = setTimeout(pushFeedback, delay);
+  }
+  async function pushFeedback() {
+    const token = localStorage.getItem(TOKEN_KEY); const slug = repoSlug();
+    if (!token || !slug || sync.busy) return;
+    sync.busy = true;
+    const url = `https://api.github.com/repos/${slug}/contents/feedback/${deviceId()}.json`;
+    const headers = { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" };
+    try {
+      const cur = await fetch(url, { headers, cache: "no-store" });
+      const sha = cur.ok ? (await cur.json()).sha : undefined;
+      if (!cur.ok && cur.status !== 404) throw new Error(`GitHub said ${cur.status}`);
+      const body = { message: `feedback: ${deviceId()}`, content: b64(JSON.stringify(feedbackPayload(), null, 1)), ...(sha ? { sha } : {}) };
+      const r = await fetch(url, { method: "PUT", headers, body: JSON.stringify(body) });
+      if (!r.ok) throw new Error(`GitHub said ${r.status}${r.status === 401 || r.status === 403 ? " (check the token's permissions)" : ""}`);
+      store.settings.lastSync = new Date().toISOString(); save();
+      sync.status = "";
+    } catch (err) {
+      sync.status = String(err.message || err);
+    } finally {
+      sync.busy = false;
+      if (currentView === "me") renderMe();
+    }
+  }
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && sync.timer) { clearTimeout(sync.timer); pushFeedback(); } });
 
   // ---------- actions ----------
   function setRead(id, value) {
@@ -104,16 +170,17 @@
     save();
     refreshCardState(id);
     renderProgress();
+    scheduleSync();
   }
   function toggleSaved(id) {
     if (store.saved[id]) { delete store.saved[id]; toast("Removed from weekend queue"); }
     else { store.saved[id] = Date.now(); toast("Saved for the weekend 🔖"); }
-    save(); refreshCardState(id);
+    save(); refreshCardState(id); scheduleSync();
   }
   function react(id, key) {
     store.reactions[id] = store.reactions[id] === key ? undefined : key;
     if (!store.reactions[id]) delete store.reactions[id];
-    save(); refreshCardState(id);
+    save(); refreshCardState(id); scheduleSync();
   }
   function answerQuiz(id, choice) {
     if (store.quiz[id] !== undefined) return;
@@ -190,7 +257,8 @@
   }
   function metaHTML(c) {
     const mins = Math.max(1, Math.round(words(c.story) / 220));
-    return `<div class="meta"><span>${esc(c.source)}</span><span>·</span><span>${esc(shortAuthors(c.authors))}</span>
+    const pub = pubMonth(c);
+    return `<div class="meta"><span>${esc(c.source)}</span>${pub ? `<span>·</span><span title="Published">${esc(pub)}</span>` : ""}<span>·</span><span>${esc(shortAuthors(c.authors))}</span>
       <span>·</span><span>${mins} min</span>${c.basis === "abstract only" ? `<span>·</span><span title="Full text was not available; card is based on the abstract">abstract-based</span>` : ""}</div>`;
   }
 
@@ -350,13 +418,44 @@
         <div class="stat"><div class="n">${quizN.length ? Math.round((100 * right) / quizN.length) : 0}%</div><div class="l">"guess the method" right (${right}/${quizN.length})</div></div>
         <div class="stat"><div class="n">${Object.keys(store.saved).length}</div><div class="l">in weekend queue</div></div>
       </div>
+      ${tasteHTML()}
       <div class="group-h">Settings</div>
+      ${syncHTML()}
       <label class="setting"><span>Mark read when I open "Go deeper"<small>Otherwise only the Read button marks a card read.</small></span>
         <input type="checkbox" id="set-autoread" ${store.settings.autoReadOnDeep ? "checked" : ""}></label>
-      <div class="setting"><span>Back up or move your reading history<small>Read/unread, saved, reactions and quiz answers are stored in this browser only.</small></span>
+      <div class="setting"><span>Back up or move your reading history<small>Reading history is stored in this browser. With sync on, reactions, saves and read marks are also sent to your repo.</small></span>
         <span><button class="btn" data-action="export">Export</button> <button class="btn" data-action="import">Import</button></span></div>
       <div class="setting"><span>Keyboard<small>↑/↓ or j/k move between cards · Enter go deeper · r read · s save · Esc close</small></span></div>
       <input type="file" id="import-file" accept="application/json" hidden>
+    </div>`;
+  }
+
+  function tasteHTML() {
+    const t = taste || {};
+    const terms = Object.entries(t.terms || {});
+    const pos = terms.filter(([, w]) => w > 0).slice(0, 12);
+    const neg = terms.filter(([, w]) => w < 0).slice(0, 6);
+    const n = t.notes || {};
+    const st = t.stats || {};
+    const body = (n.summary || pos.length || neg.length)
+      ? `${n.summary ? `<p class="sub" style="margin:0 0 10px">${esc(n.summary)}</p>` : ""}
+         ${pos.length ? `<div>${pos.map(([k]) => `<span class="chip" style="color:var(--good)">＋ ${esc(k)}</span>`).join("")}</div>` : ""}
+         ${neg.length ? `<div>${neg.map(([k]) => `<span class="chip" style="color:var(--bad)">− ${esc(k)}</span>`).join("")}</div>` : ""}`
+      : `<p class="sub" style="margin:0">Nothing learned yet. React to cards with 🔥 🤯 😴 or save them, and turn on sync below. A topic needs reactions on at least ${st.min_cards_per_term || 2} cards before it counts.</p>`;
+    return `<div class="group-h">What PaperShorts has learned</div>
+      <div class="atlas-p">${body}
+      <p class="meta" style="margin:10px 0 0">Recomputed daily from ${st.feedback_cards || 0} cards with feedback. Older reactions fade (half-life ${st.half_life_days || 45} days) and are forgotten after ${st.forget_after_days || 180} days. Your profile in profile.toml always comes first.</p></div>`;
+  }
+  function syncHTML() {
+    const has = Boolean(localStorage.getItem(TOKEN_KEY));
+    const last = store.settings.lastSync ? new Date(store.settings.lastSync).toLocaleString() : "never";
+    return `<div class="setting" style="display:block">
+      <span>Send reactions to the pipeline<small>So tomorrow's picks learn from today's 🔥/🤯/😴 and 🔖. Needs a GitHub token that can write only to ${esc(repoSlug() || "your PaperShorts repo")}; it stays in this browser.</small></span>
+      ${has
+        ? `<p class="meta" style="margin:8px 0">Connected as device <b>${esc(deviceId())}</b> · last sync ${esc(last)}${sync.status ? ` · <span style="color:var(--bad)">${esc(sync.status)}</span>` : ""}</p>
+           <button class="btn" data-action="sync-now">Sync now</button> <button class="btn" data-action="sync-off">Disconnect</button>`
+        : `<div style="display:flex;gap:8px;margin-top:8px"><input class="search" id="gh-token" type="password" placeholder="github_pat_…" style="margin:0" autocomplete="off">
+           <button class="btn primary" data-action="sync-on">Connect</button></div>`}
     </div>`;
   }
 
@@ -385,7 +484,7 @@
         <div class="cover-badges" style="position:static;margin-top:12px">${badges(c, false)}</div>
         <h2>${esc(c.hook)}</h2>
         <p class="ptitle">${esc(c.title)}</p>
-        <div class="meta">${esc((c.authors || []).slice(0, 6).join(", "))}${(c.authors || []).length > 6 ? " et al." : ""} · ${esc(c.source)} · based on ${esc(c.basis)}</div>
+        <div class="meta">${esc((c.authors || []).slice(0, 6).join(", "))}${(c.authors || []).length > 6 ? " et al." : ""} · ${esc(c.source)}${pubMonth(c) ? ` · ${esc(pubMonth(c))}` : ""} · based on ${esc(c.basis)}</div>
         ${verdict}
         ${img ? `<figure><img src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.closest('figure').remove()">${c.image_caption ? `<figcaption>${esc(c.image_caption)}</figcaption>` : ""}</figure>` : ""}
         ${sec("The problem", paras(d.problem))}
@@ -397,6 +496,7 @@
         ${sec("Assumptions", paras(d.assumptions))}
         ${sec("Limitations and open questions", paras(d.limitations))}
         ${sec("Why this matters to you", paras(d.why_you), "you")}
+        ${c.reason || c.taste_bonus ? sec("Why you're seeing this", `<p>${esc(c.reason || "It matched your profile keywords.")}${c.taste_bonus > 0.5 ? " It also matches topics you reacted well to." : c.taste_bonus < -0.5 ? " It scored a little lower because of past 😴 reactions, but still made the cut." : ""}</p>`) : ""}
         ${sec("Pattern for your atlas", patterns)}
         ${c.quiz ? sec("Test your intuition", quizHTML(c)) : ""}
         ${sec("Jargon", gloss)}
@@ -472,6 +572,13 @@
       case "atlas-jump": closeSheet(true); atlasState.by = "problem"; atlasState.q = key; location.hash = "atlas"; break;
       case "export": exportState(); break;
       case "import": $("#import-file").click(); break;
+      case "sync-on": {
+        const v = ($("#gh-token")?.value || "").trim();
+        if (!/^(github_pat_|ghp_)[A-Za-z0-9_]+$/.test(v)) { toast("That doesn't look like a GitHub token"); break; }
+        localStorage.setItem(TOKEN_KEY, v); sync.status = "Syncing…"; renderMe(); pushFeedback(); break;
+      }
+      case "sync-now": sync.status = "Syncing…"; renderMe(); pushFeedback(); break;
+      case "sync-off": localStorage.removeItem(TOKEN_KEY); delete store.settings.lastSync; save(); renderMe(); toast("Disconnected"); break;
     }
   });
   document.addEventListener("input", (e) => {

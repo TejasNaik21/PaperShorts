@@ -15,6 +15,7 @@ the pipeline runs without an LLM and produces abstract-only cards.
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 import re
@@ -89,12 +90,17 @@ def _post(url: str, body: dict, headers: dict, timeout: int = 180) -> dict:
         return json.loads(resp.read())
 
 
-def _call_gemini(system: str, prompt: str, temperature: float) -> str:
+def _call_gemini(system: str, prompt: str, temperature: float, images: list | None = None) -> str:
     key = os.environ["GEMINI_API_KEY"]
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name()}:generateContent"
+    parts: list[dict] = []
+    for label, mime, data in images or []:
+        parts.append({"text": label})
+        parts.append({"inline_data": {"mime_type": mime, "data": base64.b64encode(data).decode()}})
+    parts.append({"text": prompt})
     body = {
         "systemInstruction": {"parts": [{"text": system}]},
-        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+        "contents": [{"role": "user", "parts": parts}],
         "generationConfig": {"temperature": temperature, "responseMimeType": "application/json"},
     }
     out = _post(url, body, {"x-goog-api-key": key})
@@ -104,7 +110,8 @@ def _call_gemini(system: str, prompt: str, temperature: float) -> str:
         raise LLMError(f"unexpected Gemini response: {str(out)[:300]}") from err
 
 
-def _call_openai(system: str, prompt: str, temperature: float) -> str:
+def _call_openai(system: str, prompt: str, temperature: float, images: list | None = None) -> str:
+    # Images are ignored here: many free OpenAI-compatible models are text-only.
     key = os.environ["OPENAI_API_KEY"]
     base = _env("OPENAI_BASE_URL", "https://api.groq.com/openai/v1").rstrip("/")
     body = {
@@ -132,8 +139,14 @@ def parse_json(text: str) -> dict:
         raise
 
 
-def complete_json(system: str, prompt: str, temperature: float = 0.4, retries: int = 4) -> dict:
-    """Call the configured model and return parsed JSON. Retries on rate limits with backoff."""
+def supports_images() -> bool:
+    return provider() == "gemini"
+
+
+def complete_json(system: str, prompt: str, temperature: float = 0.4, retries: int = 4,
+                  images: list | None = None) -> dict:
+    """Call the configured model and return parsed JSON. Retries on rate limits with backoff.
+    images: optional list of (label, mime_type, bytes), sent before the prompt (Gemini only)."""
     p = provider()
     if p not in ("gemini", "openai"):
         raise LLMError("no LLM configured")
@@ -142,7 +155,7 @@ def complete_json(system: str, prompt: str, temperature: float = 0.4, retries: i
     last: Exception | None = None
     for attempt in range(retries + 1):
         try:
-            return parse_json(call(system, prompt, temperature))
+            return parse_json(call(system, prompt, temperature, images))
         except urllib.error.HTTPError as err:
             global _resolved_gemini_model
             last = err
