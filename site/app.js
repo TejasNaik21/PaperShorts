@@ -37,6 +37,13 @@
   const $ = (sel, root = document) => root.querySelector(sel);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const paras = (s) => String(s ?? "").split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean).map((p) => `<p>${esc(p)}</p>`).join("");
+  // Sections are {text, quotes} in quote-checked cards and plain strings in older ones.
+  const txt = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v.text || "" : Array.isArray(v) ? v.map(txt).join("\n\n") : v || "");
+  const quotesOf = (v) => (v && typeof v === "object" && Array.isArray(v.quotes) ? v.quotes : []);
+  function sourcesHTML(quotes, label = "From the paper") {
+    if (!quotes || !quotes.length) return "";
+    return `<details class="src"><summary>❝ ${esc(label)}</summary>${quotes.map((q) => `<blockquote>${esc(q)}</blockquote>`).join("")}</details>`;
+  }
   const words = (s) => String(s ?? "").split(/\s+/).filter(Boolean).length;
   const localDate = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const addDays = (iso, n) => { const d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() + n); return localDate(d); };
@@ -226,6 +233,8 @@
     const out = [`<span class="badge lane-${esc(c.lane)}">${esc(c.lane_label || c.lane)}</span>`];
     if (inFeed && c.date < latestDate) out.push(`<span class="badge missed">Missed · ${esc(dayLabel(c.date))}</span>`);
     if (c.editorial) out.push(`<span class="badge editorial">★ ${esc(c.editorial)}</span>`);
+    if (c.status === "preprint") out.push(`<span class="badge missed" title="Not peer-reviewed yet">Preprint</span>`);
+    else if (c.status === "peer-reviewed") out.push(`<span class="badge editorial" title="Published in a peer-reviewed journal">Peer-reviewed</span>`);
     if (isRead(c.id)) out.push(`<span class="badge read">✓ Read</span>`);
     if (isDemo) out.push(`<span class="badge missed" title="Written by Kiro from memory to show the format. Numbers may be approximate.">Demo sample</span>`);
     return out.join("");
@@ -242,7 +251,7 @@
     }).join("");
     return `<div class="quiz" data-quiz="${esc(c.id)}">
       <p class="quiz-q"><b>🧩 Guess the method.</b> ${esc(c.quiz.question)}</p>${opts}
-      ${done ? `<p class="quiz-ex">${esc(c.quiz.explanation)}</p>` : ""}</div>`;
+      ${done ? `<p class="quiz-ex">${esc(c.quiz.explanation)} <span class="label">wrong options are made up</span></p>` : ""}</div>`;
   }
   function actionsHTML(c) {
     const r = store.reactions[c.id];
@@ -256,12 +265,22 @@
     </div>`;
   }
   function metaHTML(c) {
-    const mins = Math.max(1, Math.round(words(c.story) / 220));
+    const mins = Math.max(1, Math.round(words(txt(c.story)) / 220));
     const pub = pubMonth(c);
     return `<div class="meta"><span>${esc(c.source)}</span>${pub ? `<span>·</span><span title="Published">${esc(pub)}</span>` : ""}<span>·</span><span>${esc(shortAuthors(c.authors))}</span>
-      <span>·</span><span>${mins} min</span>${c.basis === "abstract only" ? `<span>·</span><span title="Full text was not available; card is based on the abstract">abstract-based</span>` : ""}</div>`;
+      <span>·</span><span>${mins} min</span>${c.basis === "abstract only" ? `<span>·</span><span title="Full text was not available; card is based on the abstract">abstract-based</span>` : ""}${c.grounding ? `<span>·</span><span class="sourced" title="${esc(groundingNote(c))}">✓ sourced</span>` : ""}</div>`;
   }
 
+  function groundingNote(c) {
+    const g = c.grounding; if (!g) return "";
+    const removed = (g.removed || []).length + (g.numbers_removed || 0);
+    return `${g.quotes_verified}/${g.quotes_total} quotes found in the paper${removed ? ` · ${removed} unsupported part${removed > 1 ? "s" : ""} removed` : ""}`;
+  }
+  function storyHTML(c) {
+    if (c.story_is_abstract) return `<p class="label">Abstract, in the authors' words</p>${paras(c.story)}`;
+    if (!Array.isArray(c.story)) return paras(c.story);
+    return c.story.map((p) => `<p>${esc(p.text)}</p>${sourcesHTML(p.quotes, "Source")}`).join("");
+  }
   function cardHTML(c) {
     return `<section class="slot" data-card="${esc(c.id)}">
       <article class="card ${isRead(c.id) ? "is-read" : ""}" aria-label="${esc(c.hook)}">
@@ -271,7 +290,7 @@
           ${metaHTML(c)}
           <div class="story">
             ${c.teaser ? `<p class="teaser">${esc(c.teaser)}</p>` : ""}
-            ${paras(c.story)}
+            ${storyHTML(c)}
             ${quizHTML(c)}
           </div>
         </div>
@@ -329,7 +348,7 @@
 
   function matches(c, q) {
     if (!q) return true;
-    const hay = [c.hook, c.title, c.story, c.source, (c.tags || []).join(" "), (c.authors || []).join(" "),
+    const hay = [c.hook, c.title, txt(c.story), c.source, (c.tags || []).join(" "), (c.authors || []).join(" "),
       ...(c.patterns || []).flatMap((p) => [p.problem, p.method]), ...((c.deep && c.deep.methods) || []).map((m) => m.name)].join(" ").toLowerCase();
     return q.toLowerCase().split(/\s+/).every((w) => hay.includes(w));
   }
@@ -460,23 +479,29 @@
   }
 
   // ---------- deep sheet ----------
-  function sec(title, body, cls = "") { return body ? `<div class="sec ${cls}"><h3>${esc(title)}</h3>${body}</div>` : ""; }
+  function sec(title, body, cls = "", label = "") {
+    return body ? `<div class="sec ${cls}"><h3>${esc(title)}${label ? ` <span class="label">${esc(label)}</span>` : ""}</h3>${body}</div>` : "";
+  }
+  const fact = (v) => (txt(v) ? paras(txt(v)) + sourcesHTML(quotesOf(v)) : "");
   function deepHTML(c) {
     const d = c.deep || {};
     const img = safeUrl(c.image);
     const methods = (d.methods || []).map((m, i) => `<details class="method" ${i === 0 ? "open" : ""}>
         <summary><span>${esc(m.name)}</span></summary>
         <dl>${m.what ? `<dt>What it does</dt><dd>${esc(m.what)}</dd>` : ""}
-          ${m.intuition ? `<dt>Intuition</dt><dd>${esc(m.intuition)}</dd>` : ""}
           ${m.role ? `<dt>Its job in this paper</dt><dd>${esc(m.role)}</dd>` : ""}
-          ${m.reach_for_it_when ? `<dt>Reach for it when</dt><dd class="reach">${esc(m.reach_for_it_when)}</dd>` : ""}</dl></details>`).join("");
+          ${m.intuition ? `<dt>Intuition <span class="label">explanation</span></dt><dd>${esc(m.intuition)}</dd>` : ""}
+          ${m.reach_for_it_when ? `<dt>Reach for it when <span class="label">general pattern, not from the paper</span></dt><dd class="reach">${esc(m.reach_for_it_when)}</dd>` : ""}
+          ${m.quotes ? `<dd>${sourcesHTML(m.quotes)}</dd>` : ""}</dl></details>`).join("");
     const sClass = (s) => (/partly/i.test(s) ? "s-partly" : /shown/i.test(s) ? "s-shown" : "s-claimed");
     const claims = (d.claims || []).length
-      ? `<table class="claims">${d.claims.map((cl) => `<tr><td><b>${esc(cl.claim)}</b><br><span style="color:var(--muted)">${esc(cl.evidence)}</span></td>
+      ? `<table class="claims">${d.claims.map((cl) => `<tr><td><b>${esc(cl.claim)}</b><br><span style="color:var(--muted)">${esc(cl.evidence)}</span>${sourcesHTML(cl.quotes)}</td>
           <td><span class="strength ${sClass(cl.strength)}">${esc(cl.strength)}</span></td></tr>`).join("")}</table>` : "";
     const gloss = (d.glossary || []).length ? `<dl class="gloss">${d.glossary.map((g) => `<dt>${esc(g.term)}</dt><dd>${esc(g.meaning)}</dd>`).join("")}</dl>` : "";
     const v = c.verdict;
-    const verdict = v ? `<div class="verdict v-${esc((v.read_full || "").toLowerCase())}"><b>Full read: ${esc(v.read_full)}</b><span>${esc(v.reason)}</span></div>` : "";
+    const verdict = v ? `<div class="verdict v-${esc((v.read_full || "").toLowerCase())}"><b>Full read: ${esc(v.read_full)}</b><span>${esc(v.reason)} <span class="label">opinion</span></span></div>` : "";
+    const gnote = c.grounding ? `<p class="meta sourced-note">✓ ${esc(groundingNote(c))}. Tap ❝ under a section to see the exact sentences it is based on.</p>`
+      : isDemo ? "" : `<p class="meta sourced-note" style="color:var(--warn)">Written before quote checking existed; not verified against the paper.</p>`;
     const patterns = (c.patterns || []).map((p) => `<button class="chip" data-action="atlas-jump" data-key="${esc(p.problem)}">${esc(p.problem)} <span class="arrow">→</span> ${esc(p.method)}</button>`).join("");
     return `<div class="sheet-head"><span class="grab"></span><span class="t">${esc(c.emoji || "")} ${esc(c.hook)}</span>
         <button class="close" data-close aria-label="Close">✕</button></div>
@@ -486,21 +511,23 @@
         <p class="ptitle">${esc(c.title)}</p>
         <div class="meta">${esc((c.authors || []).slice(0, 6).join(", "))}${(c.authors || []).length > 6 ? " et al." : ""} · ${esc(c.source)}${pubMonth(c) ? ` · ${esc(pubMonth(c))}` : ""} · based on ${esc(c.basis)}</div>
         ${verdict}
+        ${gnote}
         ${img ? `<figure><img src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.closest('figure').remove()">${c.image_caption ? `<figcaption>${esc(c.image_caption)}</figcaption>` : ""}</figure>` : ""}
-        ${sec("The problem", paras(d.problem))}
-        ${sec("Why it was hard", paras(d.why_hard))}
-        ${sec("Key idea", paras(d.key_idea))}
+        ${sec("The problem", fact(d.problem))}
+        ${sec("Why it was hard", fact(d.why_hard))}
+        ${sec("Key idea", fact(d.key_idea))}
+        ${sec("Background", paras(d.background), "bg", "general knowledge, not from this paper")}
         ${sec("Methods used", methods)}
-        ${sec("What they found", paras(d.results))}
+        ${sec("What they found", fact(d.results))}
         ${sec("Claimed vs. shown", claims)}
-        ${sec("Assumptions", paras(d.assumptions))}
-        ${sec("Limitations and open questions", paras(d.limitations))}
-        ${sec("Why this matters to you", paras(d.why_you), "you")}
+        ${sec("Assumptions", fact(d.assumptions))}
+        ${sec("Limitations and open questions", fact(d.limitations))}
+        ${sec("Why this matters to you", paras(d.why_you), "you", "opinion")}
         ${c.reason || c.taste_bonus ? sec("Why you're seeing this", `<p>${esc(c.reason || "It matched your profile keywords.")}${c.taste_bonus > 0.5 ? " It also matches topics you reacted well to." : c.taste_bonus < -0.5 ? " It scored a little lower because of past 😴 reactions, but still made the cut." : ""}</p>`) : ""}
         ${sec("Pattern for your atlas", patterns)}
         ${c.quiz ? sec("Test your intuition", quizHTML(c)) : ""}
-        ${sec("Jargon", gloss)}
-        ${sec("If you read the paper", paras(d.where_to_look))}
+        ${sec("Jargon", gloss, "", "general definitions")}
+        ${sec("If you read the paper", paras(d.where_to_look), "", "reading guide")}
         <div class="links">
           ${safeUrl(c.url) ? `<a class="btn primary" href="${esc(c.url)}" target="_blank" rel="noopener">Open paper ↗</a>` : ""}
           ${safeUrl(c.pdf) ? `<a class="btn" href="${esc(c.pdf)}" target="_blank" rel="noopener">PDF ↗</a>` : ""}
