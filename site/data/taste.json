@@ -1,0 +1,14 @@
+{
+ "updated": "2026-12-31T23:40:16+00:00",
+ "terms": {},
+ "stats": {
+  "reacted_cards_used": 0,
+  "terms_considered": 0,
+  "feedback_cards": 0,
+  "half_life_days": 45,
+  "forget_after_days": 180,
+  "min_cards_per_term": 2
+ },
+ "notes": null,
+ "notes_updated": ""
+}
