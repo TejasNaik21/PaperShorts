@@ -313,6 +313,30 @@ def build_card(paper: dict, profile: dict, today: date, existing: list[dict]) ->
     return card
 
 
+def retry_fallbacks(existing: list[dict], profile: dict, today: date, days: int = 3, limit: int = 3) -> list[dict]:
+    """Rewrite recent abstract-only cards (from LLM outages or rate limits) now that the LLM may work.
+    Keeps the card's original date and lane so the feed doesn't shuffle."""
+    if not llm.available():
+        return []
+    cutoff = (today - timedelta(days=days)).isoformat()
+    todo = [c for c in existing if c.get("deep") is None and c["date"] >= cutoff][:limit]
+    fixed = []
+    for old in todo:
+        paper = {
+            "id": old["paper_id"], "title": old["title"], "abstract": old.get("abstract", ""),
+            "url": old["url"], "authors": old.get("authors", []), "source": old["source"],
+            "editorial": old.get("editorial", ""), "image": old.get("image", ""),
+            "doi": old.get("doi", ""), "arxiv_id": old.get("arxiv_id", ""),
+            "lane": old["lane"] if old["lane"] in profile["lanes"] else next(iter(profile["lanes"])),
+        }
+        card = build_card(paper, profile, date.fromisoformat(old["date"]), existing)
+        if card.get("deep"):
+            fixed.append(card)
+            log(f"rewrote abstract-only card: {old['title'][:70]}")
+        time.sleep(6)
+    return fixed
+
+
 # ---------- main ----------
 
 def main(argv: list[str] | None = None) -> int:
@@ -328,6 +352,11 @@ def main(argv: list[str] | None = None) -> int:
     n = int(settings.get("cards_per_day", 3))
 
     existing = load_all_cards()
+    if not args.dry_run:
+        fixed = retry_fallbacks(existing, profile, today)
+        if fixed:
+            write_cards(fixed)
+            existing = load_all_cards()
     already_today = [c for c in existing if c["date"] == today.isoformat()]
     if len(already_today) >= n and not args.force and not args.dry_run:
         log(f"{today} already has {len(already_today)} cards; nothing to do (use --force to add more)")
