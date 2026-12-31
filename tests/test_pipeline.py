@@ -448,3 +448,9 @@ def test_preprint_status_from_arxiv_metadata():
     ax = sources.parse_arxiv(ARXIV, {"name": "arXiv", "quality": 0.2})
     assert ax[0]["status"] == "peer-reviewed"  # has a journal DOI
     assert ax[1]["status"] == "preprint"
+
+
+def test_guess_status_for_old_cards():
+    assert run._guess_status({"source": "PRX Quantum"}) == "peer-reviewed"
+    assert run._guess_status({"source": "arXiv quant-ph", "doi": ""}) == "preprint"
+    assert run._guess_status({"source": "arXiv quant-ph", "doi": "10.1103/x"}) == "peer-reviewed"

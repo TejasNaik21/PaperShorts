@@ -278,6 +278,8 @@ def apply_figure(card: dict, figures: list[dict]) -> None:
     none, keep the journal's own feed image (APS key images are editor-chosen), else no image, and
     the app draws generated art."""
     pick = choose_figure(card["title"], card.get("abstract", ""), figures)
+    log(f"  cover: {len(figures)} figures, chose {pick['index']} by {pick['method']}"
+        + (f" ({pick['paper_kind']}: {pick['figure_kind']})" if pick["paper_kind"] else ""))
     card["figure_checked"] = True
     card["paper_kind"] = pick["paper_kind"]
     if pick["index"] >= 0:
@@ -380,6 +382,14 @@ def build_card(paper: dict, profile: dict, today: date, existing: list[dict], fu
     return card
 
 
+def _guess_status(card: dict) -> str:
+    """For cards written before status existed: journal feeds are peer-reviewed; arXiv items are
+    preprints unless arXiv listed a journal DOI for them."""
+    if "arxiv" not in card.get("source", "").lower():
+        return "peer-reviewed"
+    return "peer-reviewed" if card.get("doi") else "preprint"
+
+
 def _paper_from_card(old: dict, profile: dict) -> dict:
     feed_image = old.get("feed_image")
     if feed_image is None:  # cards written before feed_image existed
@@ -390,7 +400,7 @@ def _paper_from_card(old: dict, profile: dict) -> dict:
         "url": old["url"], "authors": old.get("authors", []), "source": old["source"],
         "editorial": old.get("editorial", ""), "image": feed_image,
         "doi": old.get("doi", ""), "arxiv_id": old.get("arxiv_id", ""), "published": "",
-        "status": old.get("status", ""),
+        "status": old.get("status") or _guess_status(old),
         "lane": old["lane"] if old["lane"] in profile["lanes"] else next(iter(profile["lanes"])),
     }
 
@@ -406,8 +416,9 @@ def refresh_recent(existing: list[dict], profile: dict, today: date, days: int =
     if llm.available():
         todo = [c for c in recent if "grounding" not in c and c.get("rewrites", 0) < 2][:limit]
         for old in todo:
-            card = build_card(_paper_from_card(old, profile), profile, date.fromisoformat(old["date"]), existing)
-            card["published"] = old.get("published") or card["published"]
+            others = [c for c in existing if c["id"] != old["id"]]  # don't let it copy its own old patterns
+            card = build_card(_paper_from_card(old, profile), profile, date.fromisoformat(old["date"]), others)
+            card["published"] = old.get("published") or card["published"] or old["date"][:7]
             card["rewrites"] = old.get("rewrites", 0) + 1
             updated.append(card)
             log(f"rewrote card with quote checking ({'ok' if 'grounding' in card else 'abstract shown'}): {old['title'][:60]}")

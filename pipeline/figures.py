@@ -100,7 +100,7 @@ def choose_figure(title: str, abstract: str, figures: list[dict]) -> dict:
                     idx = -1
                 return {"index": idx, "paper_kind": out.get("paper_kind", ""),
                         "figure_kind": out.get("figure_kind", ""), "method": "vision"}
-            except llm.LLMError:
-                pass
+            except llm.LLMError as err:
+                print(f"  figure check failed, using captions: {str(err)[:120]}", flush=True)
 
     return {"index": choose_by_caption(cands), "paper_kind": "", "figure_kind": "", "method": "caption"}
