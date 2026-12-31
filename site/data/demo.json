@@ -1,0 +1,467 @@
+{
+ "note": "Format samples written by Kiro from memory. day_offset is converted to a date relative to today by the app. Numbers may be approximate.",
+ "cards": [
+  {
+   "id": "demo-kubo2010",
+   "paper_id": "doi:10.1103/physrevlett.105.140502",
+   "day_offset": 0,
+   "lane": "research",
+   "lane_label": "Close to your work",
+   "title": "Strong Coupling of a Spin Ensemble to a Superconducting Resonator",
+   "authors": ["Y. Kubo", "F. R. Ong", "P. Bertet", "D. Vion", "V. Jacques", "D. Zheng", "A. Dréau", "J.-F. Roch", "A. Auffèves", "F. Jelezko", "J. Wrachtrup", "D. Esteve"],
+   "source": "Physical Review Letters (2010)",
+   "editorial": "",
+   "url": "https://doi.org/10.1103/PhysRevLett.105.140502",
+   "pdf": "",
+   "arxiv_id": "",
+   "doi": "10.1103/PhysRevLett.105.140502",
+   "image": "",
+   "image_caption": "",
+   "basis": "demo (written from memory)",
+   "model": "",
+   "emoji": "💎",
+   "hook": "Millions of weak NV spins act as one strong qubit-sized partner for a microwave cavity",
+   "teaser": "One NV spin barely notices a microwave photon. Ten billion of them, acting together, swap energy with it faster than either decays.",
+   "story": "Superconducting circuits are fast but forget quickly. Electron spins in diamond remember for a long time but are hard to talk to. A natural idea for a hybrid quantum computer: process on the circuit, store in the spins. The catch is that a single NV spin couples to a microwave resonator with a strength of only about ten hertz, far too slow compared with how fast the photon leaks out.\n\nThe trick is to stop thinking about one spin. When N identical spins all couple to the same cavity mode, a single photon is absorbed by a shared, delocalized excitation of the whole ensemble. That collective mode couples √N times more strongly than any single spin.\n\nThe team placed a diamond crystal packed with NV centers on a superconducting coplanar resonator, cooled it to millikelvin temperatures, and used a magnetic field to tune the NV transition through the cavity frequency. Instead of one transmission peak, they saw two: an avoided crossing, the fingerprint of the spins and the photon swapping energy coherently. The collective coupling came out around ten megahertz, roughly a million times the single-spin value.\n\nThis was one of the first demonstrations that spin ensembles can reach strong coupling with circuit QED, and it opened the path to spin-ensemble quantum memories for superconducting qubits.",
+   "deep": {
+    "problem": "Build a coherent interface between a superconducting microwave resonator and electron spins in diamond, so that quantum states could later be stored in long-lived spins. The interface must be in the strong-coupling regime: the spin-photon exchange rate must exceed both the cavity loss rate and the spin linewidth.",
+    "why_hard": "The magnetic dipole coupling of a single electron spin to the vacuum field of a resonator is tiny, of order 10 Hz, while cavity and spin linewidths are kHz to MHz. A single spin is hopeless. An ensemble helps, but dense ensembles bring inhomogeneous broadening (each spin has a slightly different frequency due to strain, hyperfine coupling and other paramagnetic impurities), which can wash out the collective mode.",
+    "key_idea": "In the low-excitation limit, an ensemble of N spins coupled to one mode behaves like a single harmonic oscillator (a bright collective mode) with coupling g√N. If g√N exceeds the losses and the inhomogeneous width, the cavity and spin ensemble hybridize into two polariton modes, visible as a splitting in the cavity transmission.",
+    "methods": [
+     {
+      "name": "Collective (Tavis-Cummings) coupling in the low-excitation limit",
+      "what": "Treats N two-level systems coupled to one cavity mode; with few excitations, only the symmetric bright mode couples, with strength g√N.",
+      "intuition": "A single photon is shared by all spins at once. Each spin contributes a small amplitude, and the amplitudes add coherently, so the total coupling grows like √N.",
+      "role": "Explains why an ensemble reaches strong coupling when single spins cannot, and predicts the size of the splitting from the spin density.",
+      "reach_for_it_when": "Individual emitters couple too weakly to a mode but you have many identical ones. Also the starting point for spin squeezing via cavities and superradiance."
+     },
+     {
+      "name": "Holstein-Primakoff approximation",
+      "what": "Maps a large collective spin near full polarization onto a bosonic mode.",
+      "intuition": "Small tilts of a big spin away from its pole behave like oscillator excitations, so spin + cavity becomes two coupled oscillators.",
+      "role": "Justifies modeling the experiment as two coupled harmonic oscillators with a normal-mode splitting.",
+      "reach_for_it_when": "You have a large, nearly polarized ensemble and only care about few excitations. Breaks down at high excitation or when nonlinearity matters."
+     },
+     {
+      "name": "Field-tuned transmission spectroscopy (avoided crossing)",
+      "what": "Sweep a static magnetic field to Zeeman-tune the spin transition through the cavity resonance while measuring microwave transmission.",
+      "intuition": "Two coupled modes repel when brought to the same frequency. The minimum gap at resonance equals twice the coupling.",
+      "role": "Direct measurement of the collective coupling and the linewidths.",
+      "reach_for_it_when": "You want to prove coherent hybridization between two systems and extract coupling strength, without needing time-domain control."
+     }
+    ],
+    "results": "A clear avoided crossing in the cavity transmission when the NV transition was tuned into resonance, with a collective coupling of order 10 MHz. A similar but distinct signal came from the nitrogen (P1) impurity spins in the same crystal.",
+    "claims": [
+     {"claim": "The NV ensemble reaches strong coupling with the resonator.", "evidence": "Resolved normal-mode splitting larger than the linewidths in transmission spectra.", "strength": "shown"},
+     {"claim": "The setup is a route to a quantum memory for superconducting qubits.", "evidence": "Argued from the coupling strength; storage and retrieval of a quantum state is not demonstrated here.", "strength": "claimed"}
+    ],
+    "assumptions": "Low-excitation limit (few photons compared with the number of spins). Spin polarization at low temperature. The inhomogeneous linewidth is treated as limiting the polariton linewidth.",
+    "limitations": "Inhomogeneous broadening of the ensemble limits coherence of the collective mode, a central issue for later memory protocols (addressed later with spin refocusing and spectral hole burning). No storage of a qubit state is shown.",
+    "why_you": "This is the cavity version of your spin-ensemble problem. The bright-mode picture and its breakdown under inhomogeneity are exactly what decides whether cavity-mediated spin squeezing or entanglement is feasible in NV ensembles.",
+    "glossary": [
+     {"term": "Strong coupling", "meaning": "Coherent exchange rate faster than all relevant loss rates, so energy swaps back and forth several times before it is lost."},
+     {"term": "Inhomogeneous broadening", "meaning": "Spread of transition frequencies across an ensemble; each spin is fine, but they disagree with each other."},
+     {"term": "Polariton", "meaning": "A hybrid excitation that is part photon, part collective spin excitation."}
+    ],
+    "where_to_look": "Look at the transmission vs field map first, then the coupling estimate from spin density. Skip the sample fabrication details unless you are building a similar device."
+   },
+   "patterns": [
+    {"problem": "Reaching strong coupling with weak individual emitters", "method": "Collective √N enhancement of ensembles"},
+    {"problem": "Proving two systems hybridize coherently", "method": "Field-tuned avoided-crossing spectroscopy"}
+   ],
+   "tags": ["NV centers", "circuit QED", "spin ensembles", "hybrid systems"],
+   "quiz": {
+    "question": "A single NV spin couples to a microwave resonator at about 10 Hz, far below the cavity loss rate. The authors still reached strong coupling. How?",
+    "options": ["By shrinking the resonator to concentrate the field on one spin", "By coupling many spins to the same mode so the coupling grows like √N", "By driving the spins with a strong classical field to amplify the coupling"],
+    "answer": 1,
+    "explanation": "The coherent sum of many weak couplings gives g√N for the bright collective mode. Field concentration helps single spins too, but nowhere near the million-fold factor needed here."
+   },
+   "verdict": {"read_full": "yes", "reason": "Short PRL, foundational for spin-cavity coupling in NV ensembles."}
+  },
+  {
+   "id": "demo-blp2009",
+   "paper_id": "doi:10.1103/physrevlett.103.210401",
+   "day_offset": 0,
+   "lane": "field",
+   "lane_label": "Your field",
+   "title": "Measure for the Degree of Non-Markovian Behavior of Quantum Processes in Open Systems",
+   "authors": ["H.-P. Breuer", "E.-M. Laine", "J. Piilo"],
+   "source": "Physical Review Letters (2009)",
+   "editorial": "",
+   "url": "https://doi.org/10.1103/PhysRevLett.103.210401",
+   "pdf": "",
+   "arxiv_id": "",
+   "doi": "10.1103/PhysRevLett.103.210401",
+   "image": "",
+   "image_caption": "",
+   "basis": "demo (written from memory)",
+   "model": "",
+   "emoji": "↩️",
+   "hook": "Non-Markovian means information flows back from the bath, and you can measure how much",
+   "teaser": "If two quantum states become harder to tell apart, then easier again, the environment must have handed information back.",
+   "story": "Everyone uses the word Markovian, but for quantum systems it was surprisingly slippery. Classical Markov processes have a clean definition in terms of conditional probabilities. Quantum dynamics has no direct equivalent, so people mostly said a process is Markovian if it follows a Lindblad master equation, and non-Markovian if it doesn't. That is a statement about the form of an equation, not about the physics.\n\nBreuer, Laine and Piilo proposed a physical definition. Take two different initial states of your system and watch how distinguishable they are over time, using the trace distance. Under any Markovian (Lindblad-type, divisible) evolution, distinguishability can only decrease: information steadily leaks into the environment.\n\nIf the trace distance ever increases, information must be flowing back from the environment into the system. That backflow is their definition of non-Markovianity. Adding up all the increases, maximized over initial pairs, gives a number that measures how non-Markovian the process is.\n\nThe idea is attractive because it is operational: you only need to prepare pairs of states and do tomography over time. It sparked a large literature on non-Markovianity measures, on experiments that observe backflow in photonic and spin systems, and on whether memory effects can be a resource.",
+   "deep": {
+    "problem": "Give a rigorous, physically meaningful definition and quantitative measure of non-Markovianity for open quantum systems, independent of the particular form of the master equation.",
+    "why_hard": "Quantum mechanics has no direct analogue of classical multi-time conditional probabilities without bringing in measurement back-action. Definitions based on the form of the generator (time-independent Lindblad, positive rates) depend on the representation and don't say what is physically different about memory effects.",
+    "key_idea": "Trace distance between two states is their optimal distinguishability, and it is contractive under every completely positive trace-preserving map. For a process made of such maps applied step by step, it can never grow. Any temporary growth signals that information previously lost to the environment is coming back.",
+    "methods": [
+     {
+      "name": "Trace distance as a distinguishability witness",
+      "what": "D(ρ1, ρ2) = ½ Tr|ρ1 − ρ2|, the maximum probability advantage for telling two states apart with one measurement.",
+      "intuition": "Lost distinguishability is information that went somewhere. If it comes back, the environment remembered it.",
+      "role": "Defines the information flow: decreasing D means outflow, increasing D means backflow.",
+      "reach_for_it_when": "You want an operational witness of some dynamical property: find a quantity that is monotone under the 'boring' class of dynamics and watch for violations."
+     },
+     {
+      "name": "Contractivity of quantities under CPTP maps (monotones)",
+      "what": "Uses the fact that trace distance cannot increase under any CPTP map.",
+      "intuition": "Noise can only blur, never sharpen. Sharpening needs a hidden memory.",
+      "role": "Turns the qualitative idea of memory into a sharp criterion.",
+      "reach_for_it_when": "You need to turn a qualitative property into a measurable quantity. Resource theories, entanglement measures and coherence measures are built the same way."
+     },
+     {
+      "name": "Optimization over initial state pairs",
+      "what": "The measure is the total increase of D over time, maximized over all pairs of initial states.",
+      "intuition": "Some pairs of states are blind to the memory effect; the maximum makes the measure a property of the process, not of the chosen states.",
+      "role": "Makes the measure state-independent.",
+      "reach_for_it_when": "A witness depends on the probe state and you want a property of the channel itself."
+     }
+    ],
+    "results": "A definition and measure of non-Markovianity based on information backflow, illustrated on exactly solvable models such as a two-level system decaying into a structured reservoir, where the measure is nonzero in the strong-coupling regime.",
+    "claims": [
+     {"claim": "Trace-distance growth signals information flowing back from the environment.", "evidence": "Follows from contractivity of trace distance under CPTP maps.", "strength": "shown"},
+     {"claim": "The measure is experimentally accessible.", "evidence": "Requires only state preparation and tomography; argued in the paper, experiments came later.", "strength": "partly shown"}
+    ],
+    "assumptions": "Initial system-environment product state (so the reduced dynamics is a CPTP family). The measure only detects backflow, not every way a process can fail to be divisible.",
+    "limitations": "This is not equivalent to CP-divisibility: some non-divisible processes show no trace-distance backflow. Later work (e.g. Rivas-Huelga-Plenio, process tensor approaches) gives different, finer definitions. The optimization over state pairs can be hard in general.",
+    "why_you": "Directly relevant to your question of when the Markov approximation fails in spin ensembles and when memory might be a resource. Also a clean example of the 'monotone + violation' pattern useful far beyond this topic.",
+    "glossary": [
+     {"term": "CPTP map", "meaning": "Completely positive trace-preserving map, the most general physical evolution of an open system that starts uncorrelated with its environment."},
+     {"term": "Divisibility", "meaning": "The evolution from 0 to t can be split into valid CPTP evolutions over every intermediate interval."}
+    ],
+    "where_to_look": "The definition and the contractivity argument are on the first page. The model examples show what backflow looks like. Short paper; read it in full."
+   },
+   "patterns": [
+    {"problem": "Detecting non-Markovian dynamics", "method": "State-distinguishability (trace distance) witnesses"},
+    {"problem": "Turning a qualitative property into a measurable quantity", "method": "Monotones under CPTP maps"}
+   ],
+   "tags": ["open quantum systems", "non-Markovianity", "information backflow"],
+   "quiz": {
+    "question": "You want to detect memory effects in an open quantum system without assuming any particular master equation. What would you track over time?",
+    "options": ["The purity of a single state", "How distinguishable two different initial states remain", "The energy flowing into the environment"],
+    "answer": 1,
+    "explanation": "Distinguishability can only shrink under memoryless (divisible CPTP) dynamics, so any regrowth is a model-independent signature of backflow. Purity and energy can change for many other reasons."
+   },
+   "verdict": {"read_full": "yes", "reason": "Short and foundational for anything you do on Markovian vs non-Markovian spin dynamics."}
+  },
+  {
+   "id": "demo-willow2024",
+   "paper_id": "arxiv:2408.13687",
+   "day_offset": 0,
+   "lane": "world",
+   "lane_label": "Wider quantum world",
+   "title": "Quantum error correction below the surface code threshold",
+   "authors": ["Google Quantum AI and Collaborators"],
+   "source": "Nature (2025)",
+   "editorial": "",
+   "url": "https://arxiv.org/abs/2408.13687",
+   "pdf": "https://arxiv.org/pdf/2408.13687",
+   "arxiv_id": "2408.13687",
+   "doi": "",
+   "image": "",
+   "image_caption": "",
+   "basis": "demo (written from memory)",
+   "model": "",
+   "emoji": "🧊",
+   "hook": "Bigger surface codes finally made logical qubits better, not worse",
+   "teaser": "Each step up in code size cut the logical error rate roughly in half: the threshold behavior theorists promised for decades.",
+   "story": "Quantum error correction has a simple promise with a big if. Encode one logical qubit in many physical ones, and if the physical error rate is below a threshold, making the code bigger suppresses logical errors exponentially. Above threshold, adding qubits just adds more ways to fail.\n\nFor years, experiments hovered near that line. Making codes bigger brought small gains at best, because real hardware has leakage, crosstalk and correlated errors that textbook noise models ignore.\n\nGoogle's team ran surface code memories of distance 3, 5 and 7 on a 105-qubit superconducting processor. Going from one distance to the next cut the logical error per cycle by a factor of about two. At distance 7, the logical qubit outlived the best physical qubit on the chip by a factor of more than two. They also decoded in real time, keeping up with a microsecond-scale correction cycle for up to a million cycles.\n\nThey went looking for what could stop further scaling. Running long repetition codes, they found rare bursts of correlated errors, happening around once an hour, that would eventually limit performance at very low logical error rates.\n\nThe result is the clearest experimental evidence so far that the threshold picture holds on real hardware.",
+   "deep": {
+    "problem": "Demonstrate that a surface code logical qubit gets exponentially better as the code distance increases, which is the operating principle of fault-tolerant quantum computing.",
+    "why_hard": "The physical error rates of gates, measurements and resets must all be low enough simultaneously, across a large chip. Leakage out of the qubit subspace, crosstalk, and correlated events (e.g. from radiation) violate the independent-error assumptions behind threshold theorems. Decoding must also keep up with the hardware in real time.",
+    "key_idea": "Improve hardware coherence and operations enough to sit clearly below threshold, then measure the error suppression factor Λ between successive code distances. Λ > 1 that stays constant with distance means exponential suppression.",
+    "methods": [
+     {
+      "name": "Surface code memory experiments at increasing distance",
+      "what": "Prepare a logical state, run many rounds of stabilizer measurements, decode and check the logical outcome, for d = 3, 5, 7.",
+      "intuition": "The ratio of logical error rates between distance d and d+2 is the key number; if it is larger than 1 and stays that way, bigger codes keep paying off.",
+      "role": "Main experiment and evidence for below-threshold operation.",
+      "reach_for_it_when": "You need to show that an error-correcting scheme scales, not just that it works once."
+     },
+     {
+      "name": "Real-time decoding",
+      "what": "Decode syndrome data as fast as it is generated, with bounded latency.",
+      "intuition": "A fault-tolerant computer needs decoded results to decide future operations; an offline decoder only proves the memory works in hindsight.",
+      "role": "Shows that the classical side can keep pace with a microsecond-scale cycle for long runs.",
+      "reach_for_it_when": "Feedback or feedforward depends on inferred errors, in QEC or any measurement-based control loop."
+     },
+     {
+      "name": "Long repetition codes as error-model probes",
+      "what": "Run a 1D code that corrects only bit flips at large distance to push logical error rates very low.",
+      "intuition": "At very low logical error rates, rare correlated events dominate and become visible.",
+      "role": "Reveals rare correlated error bursts that could set a floor for future scaling.",
+      "reach_for_it_when": "You suspect rare, correlated failure modes that average-performance benchmarks hide."
+     }
+    ],
+    "results": "Error suppression factor Λ ≈ 2 between distances. Distance-7 logical error of roughly 0.1% per cycle, with a logical lifetime more than twice that of the best physical qubit. Real-time decoding over long runs. Rare correlated error bursts identified in repetition-code experiments.",
+    "claims": [
+     {"claim": "The surface code operates below threshold.", "evidence": "Consistent Λ > 1 across d = 3, 5, 7.", "strength": "shown"},
+     {"claim": "The logical qubit beats the best physical qubit.", "evidence": "Measured logical lifetime at d = 7 versus physical T1/T2 of best qubits.", "strength": "shown"},
+     {"claim": "Scaling to useful logical error rates is achievable.", "evidence": "Extrapolation from Λ; correlated errors may limit it.", "strength": "claimed"}
+    ],
+    "assumptions": "Memory only (no logical gates between logical qubits). Error suppression extrapolations assume Λ stays constant at larger distance.",
+    "limitations": "No fault-tolerant logical operations, which are the next and harder step. The rare correlated events need mitigation before very large codes pay off. Resource counts for useful algorithms remain very large.",
+    "why_you": "Useful context for where quantum computing stands. Also relevant conceptually: the threshold argument is about how noise correlations scale, close to your interest in when standard noise assumptions fail.",
+    "glossary": [
+     {"term": "Code distance d", "meaning": "Minimum number of physical errors that can cause an undetected logical error."},
+     {"term": "Λ (Lambda)", "meaning": "Factor by which logical error drops when distance increases by 2."},
+     {"term": "Leakage", "meaning": "Excitation out of the two-level qubit subspace into higher transmon levels."}
+    ],
+    "where_to_look": "The Λ plot (logical error vs distance) is the headline. Read the section on correlated errors in repetition codes if you care about noise models. Skip the hardware details unless you work on transmons."
+   },
+   "patterns": [
+    {"problem": "Protecting quantum information from noise", "method": "Surface code with real-time decoding"},
+    {"problem": "Finding rare correlated errors", "method": "Long repetition-code stress tests"}
+   ],
+   "tags": ["superconducting qubits", "quantum error correction", "surface code"],
+   "quiz": {
+    "question": "How do you convincingly show a quantum error-correcting code is below threshold, rather than just working once?",
+    "options": ["Show that one large code has a very low logical error rate", "Show the logical error drops by a constant factor each time code distance increases", "Show that the physical error rate is below a published threshold value"],
+    "answer": 1,
+    "explanation": "Threshold behavior is about scaling. A constant suppression factor across distances is the signature; a single low number or physical error rates alone don't prove it on real, correlated noise."
+   },
+   "verdict": {"read_full": "skim", "reason": "Read the main figures for context; the details are platform-specific."}
+  },
+  {
+   "id": "demo-lcw1998",
+   "paper_id": "doi:10.1103/physrevlett.81.2594",
+   "day_offset": 1,
+   "lane": "research",
+   "lane_label": "Close to your work",
+   "title": "Decoherence-Free Subspaces for Quantum Computation",
+   "authors": ["D. A. Lidar", "I. L. Chuang", "K. B. Whaley"],
+   "source": "Physical Review Letters (1998)",
+   "editorial": "",
+   "url": "https://doi.org/10.1103/PhysRevLett.81.2594",
+   "pdf": "",
+   "arxiv_id": "",
+   "doi": "10.1103/PhysRevLett.81.2594",
+   "image": "",
+   "image_caption": "",
+   "basis": "demo (written from memory)",
+   "model": "",
+   "emoji": "🛡️",
+   "hook": "If the noise has a symmetry, some states can't see the noise at all",
+   "teaser": "When every qubit feels the same bath, there are combinations of qubits the bath literally cannot touch.",
+   "story": "Most error correction fights noise after it happens. This paper, building on earlier work by Zanardi and Rasetti and by Duan and Guo, takes a different view: avoid the noise by hiding in a place it cannot reach.\n\nThe setting is collective decoherence. Imagine several qubits close together, so they all feel the same fluctuating field. The environment then couples only to collective operators, like the total spin, not to each qubit separately. That is a symmetry: the noise cannot tell individual qubits apart.\n\nSymmetry means there are states that every noise operator treats the same way. For collective dephasing on two qubits, the states 01 and 10 both pick up the same random phase, so their superposition keeps its relative phase perfectly. More generally, states that are annihilated by, or are common eigenstates of, all the error operators form a decoherence-free subspace. Information stored there evolves unitarily no matter how strong the noise is.\n\nThe authors set out the conditions for such subspaces, show that they grow large as the number of qubits increases, and argue that they are stable to small perturbations that break the symmetry. They also discuss how to compute inside them.\n\nThe concept became a pillar of passive error protection, used in trapped ions, NMR and spin systems.",
+   "deep": {
+    "problem": "Find a way to protect quantum information from decoherence passively, without active measurement and correction, for the case where the environment couples symmetrically to many qubits.",
+    "why_hard": "Generic system-bath coupling decoheres every state. Active error correction needs ancillas, syndrome measurements and fast feedback, which were far beyond experiments in 1998. A passive scheme needs structure in the noise to exploit.",
+    "key_idea": "If the system-bath Hamiltonian is H_SB = Σ_α S_α ⊗ B_α and all states in a subspace are common eigenvectors of every S_α with the same eigenvalue, the bath can't distinguish them, so the subspace evolves unitarily. Collective noise provides exactly this structure through permutation symmetry.",
+    "methods": [
+     {
+      "name": "Symmetry analysis of the error operators",
+      "what": "Identify the algebra generated by the system operators S_α that couple to the bath, and find states it acts on trivially.",
+      "intuition": "Noise can only act through certain operators. States that all those operators treat identically are invisible to the noise.",
+      "role": "Gives the exact condition for a decoherence-free subspace.",
+      "reach_for_it_when": "Your noise acts through a restricted set of operators with some symmetry (collective, permutation-invariant, or conserved quantities)."
+     },
+     {
+      "name": "Collective angular momentum and representation theory",
+      "what": "Decompose N spin-1/2 into total-spin irreducible representations; collective noise acts only within each, as total spin operators.",
+      "intuition": "Singlet-like combinations have total spin zero, so collective fields can't rotate them.",
+      "role": "Counts the decoherence-free states and shows that their number grows rapidly with N.",
+      "reach_for_it_when": "Problems with many identical spins and collective couplings, including your dipolar and cavity spin-ensemble problems."
+     },
+     {
+      "name": "Perturbative stability argument",
+      "what": "Shows that the protection degrades only at second order in small symmetry-breaking perturbations.",
+      "intuition": "Protection that collapses with the slightest imperfection is useless; a gap or symmetry protection buys robustness.",
+      "role": "Argues the idea is relevant for real, imperfect systems.",
+      "reach_for_it_when": "You found an idealized protected structure and need to argue it survives realistic imperfection."
+     }
+    ],
+    "results": "A general condition for decoherence-free subspaces under a system-bath Hamiltonian, explicit constructions for collective decoherence, a count showing that the encoding rate approaches one qubit per physical qubit asymptotically, and a robustness argument against symmetry-breaking perturbations.",
+    "claims": [
+     {"claim": "States satisfying the condition are immune to the collective noise.", "evidence": "Follows directly from the form of H_SB.", "strength": "shown"},
+     {"claim": "DFSs are robust to weak symmetry breaking.", "evidence": "Perturbative argument.", "strength": "partly shown"},
+     {"claim": "Universal quantum computation is possible inside DFSs.", "evidence": "Sketched; detailed constructions came in follow-up work.", "strength": "partly shown"}
+    ],
+    "assumptions": "Noise is exactly collective (all qubits couple identically to the bath), up to small perturbations. Logical operations must preserve the subspace.",
+    "limitations": "Real noise is rarely perfectly collective; spatial correlations decay with distance. Gates that stay inside the DFS are often more complex (e.g. need two-body interactions).",
+    "why_you": "Your DFS-from-symmetries interest starts here. The same representation-theory picture also organizes collective spin states in your ensembles, so it links protection and squeezing.",
+    "glossary": [
+     {"term": "Collective decoherence", "meaning": "All qubits couple identically to the environment, so it sees only total (collective) operators."},
+     {"term": "Noiseless subsystem", "meaning": "Generalization of DFS where information is protected in a tensor factor rather than a subspace."}
+    ],
+    "where_to_look": "The DFS condition and the collective decoherence example are the core. The counting argument is useful if you build codes for large N."
+   },
+   "patterns": [
+    {"problem": "Protecting quantum information from noise", "method": "Symmetry-based decoherence-free subspaces"},
+    {"problem": "Finding protected states of a noisy system", "method": "Symmetry / representation analysis of error operators"}
+   ],
+   "tags": ["decoherence-free subspaces", "collective noise", "symmetry", "passive error protection"],
+   "quiz": {
+    "question": "All your qubits sit in the same fluctuating magnetic field, which dephases them all identically. How could you store information that this noise can't touch at all, without measuring anything?",
+    "options": ["Apply fast echo pulses to average out the field", "Encode in combinations of qubits that the collective field treats identically", "Increase the energy splitting so the qubits become stiffer"],
+    "answer": 1,
+    "explanation": "Echoes (dynamical decoupling) also work but are active and bandwidth-limited. Encoding in a decoherence-free subspace exploits the symmetry so the noise acts trivially, whatever its strength or spectrum."
+   },
+   "verdict": {"read_full": "yes", "reason": "Core reference for DFS constructions from symmetries."}
+  },
+  {
+   "id": "demo-rc2016",
+   "paper_id": "arxiv:1512.01098",
+   "day_offset": 1,
+   "lane": "field",
+   "lane_label": "Your field",
+   "title": "Noise tailoring for scalable quantum computation via randomized compiling",
+   "authors": ["J. J. Wallman", "J. Emerson"],
+   "source": "Physical Review A (2016)",
+   "editorial": "",
+   "url": "https://arxiv.org/abs/1512.01098",
+   "pdf": "https://arxiv.org/pdf/1512.01098",
+   "arxiv_id": "1512.01098",
+   "doi": "",
+   "image": "",
+   "image_caption": "",
+   "basis": "demo (written from memory)",
+   "model": "",
+   "emoji": "🎲",
+   "hook": "Random Pauli gates turn dangerous coherent errors into tame, predictable noise",
+   "teaser": "A small, systematic over-rotation can be far worse than random noise of the same size. Twirling makes it behave like random noise.",
+   "story": "Not all errors are equally bad. A stochastic error, like a random bit flip with some probability, accumulates slowly: after n gates the error probability grows roughly like n. A coherent error, like a systematic over-rotation, can add up in amplitude, so its damage grows like n squared. Worse, coherent errors make the worst-case behavior of a circuit much larger than the average error rate measured by benchmarking.\n\nWallman and Emerson asked: can we force the errors to be stochastic? The answer uses an old idea, twirling. If you sandwich a noisy gate between a random Pauli operation and its inverse, and average over the random choices, any noise channel becomes a Pauli channel: just random Pauli errors with some probabilities. Coherent parts average out.\n\nThe clever part is doing this with no extra depth. The random Pauli gates are merged into neighboring single-qubit gate layers when the circuit is compiled, so each run executes a different but logically equivalent circuit. Averaging the results over runs gives the twirled, stochastic noise.\n\nThe outcome is noise that is well described by one number, matches benchmarks, and stops coherent errors from piling up. Randomized compiling is now standard in many error-mitigation workflows.",
+   "deep": {
+    "problem": "Coherent errors make circuit performance unpredictable and can make worst-case error rates far larger than the average gate infidelity measured by randomized benchmarking. Fault-tolerance thresholds are much harder to guarantee for such errors.",
+    "why_hard": "Coherent errors come from calibration drift and systematic control imperfections, which can never be eliminated completely. Measuring and correcting them all is expensive and doesn't scale.",
+    "key_idea": "Twirling a noise channel over the Pauli group projects it onto a Pauli (stochastic) channel with the same average fidelity. Implement the twirl by inserting random Pauli gates before hard gates and compensating after, compiling them into existing easy single-qubit layers so circuit depth is unchanged.",
+    "methods": [
+     {
+      "name": "Pauli twirling",
+      "what": "Conjugate the noise channel by uniformly random Pauli operators and average.",
+      "intuition": "Random sign flips cancel off-diagonal (coherent) terms in the Pauli representation of the channel, leaving only diagonal error probabilities.",
+      "role": "Converts arbitrary Markovian gate noise into stochastic Pauli noise.",
+      "reach_for_it_when": "You want a complicated channel to have a simple, symmetric form. Twirling over any group symmetrizes a channel with respect to that group."
+     },
+     {
+      "name": "Randomized compiling into easy-gate layers",
+      "what": "Merge the random twirling gates with adjacent single-qubit gates so the compiled circuit has the same depth.",
+      "intuition": "Single-qubit gates are cheap and accurate; absorbing the twirl into them adds no new error sources.",
+      "role": "Makes twirling practical with zero overhead in circuit depth.",
+      "reach_for_it_when": "You want a theoretical averaging trick without the cost of extra operations; look for existing operations it can hide in."
+     },
+     {
+      "name": "Bounding worst-case error by average fidelity",
+      "what": "For Pauli channels, worst-case error (diamond norm) is close to average infidelity.",
+      "intuition": "Stochastic errors don't interfere constructively, so there is no hidden worst case.",
+      "role": "Justifies that tailored noise matches what benchmarking measures.",
+      "reach_for_it_when": "You need to connect a cheap, measurable figure of merit to a rigorous guarantee."
+     }
+    ],
+    "results": "Analysis and simulations showing that randomized compiling turns coherent errors into stochastic Pauli noise, brings worst-case error close to average error, and reduces the growth of total circuit error, with no change in circuit depth.",
+    "claims": [
+     {"claim": "Twirling converts any gate-independent Markovian noise into Pauli noise.", "evidence": "Standard twirling theorem.", "strength": "shown"},
+     {"claim": "Randomized compiling works with gate-dependent noise on easy gates if that noise is small.", "evidence": "Perturbative analysis and numerics.", "strength": "partly shown"},
+     {"claim": "It makes scalable quantum computation more robust in practice.", "evidence": "Simulations here; experiments followed in later work.", "strength": "partly shown"}
+    ],
+    "assumptions": "Markovian noise, and easy (single-qubit) gates with weak, nearly gate-independent noise. Many randomizations are averaged.",
+    "limitations": "Non-Markovian or strongly gate-dependent noise is not fully tailored. Requires running many randomized circuit instances. Removes coherent error structure that could otherwise be calibrated away.",
+    "why_you": "Directly your 'twirling and how quantum processes work' interest. It also shows when the Markovian assumption is used, and twirling over other groups (e.g. collective rotations) could symmetrize noise in spin ensembles.",
+    "glossary": [
+     {"term": "Pauli channel", "meaning": "Noise that applies Pauli errors at random with fixed probabilities and no coherent part."},
+     {"term": "Diamond norm", "meaning": "Worst-case distinguishability between two channels, including use of ancillas."}
+    ],
+    "where_to_look": "The twirling construction and the compiling figure are the core. The bounds section is useful if you need rigorous statements."
+   },
+   "patterns": [
+    {"problem": "Protecting quantum information from noise", "method": "Pauli twirling / randomized compiling"},
+    {"problem": "Making noise easier to model", "method": "Twirling over a group to symmetrize a channel"}
+   ],
+   "tags": ["twirling", "coherent errors", "error mitigation", "benchmarking"],
+   "quiz": {
+    "question": "Your gates have small systematic over-rotations that build up badly in long circuits. You can't fully calibrate them away. Which approach turns them into errors that build up slowly and predictably?",
+    "options": ["Randomly insert and undo Pauli gates around each layer and average over many runs", "Increase the number of repetitions of each gate to average out the error", "Use a longer, smoother pulse shape for every gate"],
+    "answer": 0,
+    "explanation": "Pauli twirling removes the coherent part by averaging, leaving stochastic noise. Repetition makes coherent errors worse, and pulse shaping only helps against specific error types."
+   },
+   "verdict": {"read_full": "maybe", "reason": "Read the main construction; the full bounds are optional unless you work on benchmarking."}
+  },
+  {
+   "id": "demo-grape2005",
+   "paper_id": "doi:10.1016/j.jmr.2004.11.004",
+   "day_offset": 1,
+   "lane": "research",
+   "lane_label": "Close to your work",
+   "title": "Optimal control of coupled spin dynamics: design of NMR pulse sequences by gradient ascent algorithms",
+   "authors": ["N. Khaneja", "T. Reiss", "C. Kehlet", "T. Schulte-Herbrüggen", "S. J. Glaser"],
+   "source": "Journal of Magnetic Resonance (2005)",
+   "editorial": "",
+   "url": "https://doi.org/10.1016/j.jmr.2004.11.004",
+   "pdf": "",
+   "arxiv_id": "",
+   "doi": "10.1016/j.jmr.2004.11.004",
+   "image": "",
+   "image_caption": "",
+   "basis": "demo (written from memory)",
+   "model": "",
+   "emoji": "🎛️",
+   "hook": "GRAPE: get the gradient for every pulse slice from just two simulations",
+   "teaser": "Optimizing a pulse with a thousand parameters sounds expensive. One forward and one backward propagation give you all the gradients at once.",
+   "story": "In NMR, you control spins with radiofrequency pulses. Designing a pulse sequence that transfers polarization between coupled spins as efficiently as possible, robust to field inhomogeneity, was traditionally an art: clever analytical sequences, built by hand.\n\nKhaneja, Glaser and colleagues turned it into an optimization problem. Chop the pulse into many short slices, each with constant amplitudes. The final state depends on all of them. Now maximize the fidelity with your target.\n\nThe obvious way to get gradients, nudging each slice and re-simulating, costs one full simulation per parameter. With hundreds or thousands of slices, that's hopeless.\n\nThe key observation is that the fidelity's derivative with respect to slice j only needs two things: the state propagated forward from the start up to slice j, and the target propagated backward from the end to slice j. Compute all forward states in one pass and all backward states in another, and you have every gradient. This is the same trick behind backpropagation in neural networks.\n\nWith gradients this cheap, you can climb toward pulses far better than hand-designed sequences, and include robustness by averaging over a range of field strengths. GRAPE became a workhorse of quantum control, from NMR to NV centers, superconducting qubits and trapped ions.",
+   "deep": {
+    "problem": "Design pulse sequences that steer coupled spin systems to a target state or gate with maximum fidelity in a fixed time, ideally robust to experimental imperfections.",
+    "why_hard": "The number of control parameters is large (amplitudes of each control field in each time slice). Fidelity is a complicated nonlinear function of them. Finite-difference gradients cost one full simulation per parameter, which makes optimization impractical for long pulses or large spin systems.",
+    "key_idea": "For piecewise-constant controls, the derivative of fidelity with respect to the control in slice j can be written in terms of the forward-propagated state at slice j and the backward-propagated target (costate). Both are obtained for all j in two sweeps, so all gradients cost about as much as two simulations.",
+    "methods": [
+     {
+      "name": "Piecewise-constant control parametrization",
+      "what": "Represent each control field as a sequence of N constant amplitudes on short time slices.",
+      "intuition": "Turns an infinite-dimensional control function into a finite list of numbers that a standard optimizer can handle.",
+      "role": "Defines the optimization variables.",
+      "reach_for_it_when": "Your control is a time-dependent function and you have no analytical ansatz."
+     },
+     {
+      "name": "Adjoint (costate) gradient computation",
+      "what": "Compute the gradient of a final-time cost with respect to all intermediate controls using one forward and one backward pass.",
+      "intuition": "The influence of slice j on the final result factors through what happens before (forward state) and what happens after (backward target).",
+      "role": "Makes gradients cheap; the core of GRAPE.",
+      "reach_for_it_when": "You optimize a final-time objective over many intermediate parameters: control design, inverse problems, neural network training."
+     },
+     {
+      "name": "Ensemble (robust) optimization",
+      "what": "Average the fidelity over a range of uncertain parameters such as RF amplitude or offset before optimizing.",
+      "intuition": "Optimize for the whole distribution of conditions the sample will see, not just the nominal one.",
+      "role": "Produces pulses robust to inhomogeneity.",
+      "reach_for_it_when": "Your control must work on an inhomogeneous ensemble, as with NV ensembles or large NMR samples."
+     }
+    ],
+    "results": "Gradient-optimized pulse sequences for coherence transfer in coupled spin systems that substantially outperform conventional sequences in transfer efficiency for a given duration, with robustness to experimental variations.",
+    "claims": [
+     {"claim": "The gradient formula makes all gradients available at the cost of about two propagations.", "evidence": "Derivation in the paper.", "strength": "shown"},
+     {"claim": "Optimized pulses beat conventional sequences.", "evidence": "Numerical comparisons, with some experimental tests.", "strength": "shown"},
+     {"claim": "The method scales to larger spin systems.", "evidence": "Limited by the cost of simulating the system, which grows exponentially with spin number.", "strength": "partly shown"}
+    ],
+    "assumptions": "An accurate model of the system Hamiltonian. Short slices so controls can be treated as constant. Gradient ascent may find local optima.",
+    "limitations": "Requires simulating the full system (exponential in spin number). Model mismatch can degrade experimental performance. Control bandwidth and amplitude constraints have to be imposed separately.",
+    "why_you": "The standard optimal-control tool for NV centers. The adjoint trick and ensemble averaging transfer directly to designing pulses for spin ensembles with inhomogeneity or dipolar couplings.",
+    "glossary": [
+     {"term": "Costate / adjoint", "meaning": "The target state propagated backward in time, used to compute how earlier controls affect the final fidelity."},
+     {"term": "Coherence transfer", "meaning": "Moving polarization or coherence from one spin to another through their coupling."}
+    ],
+    "where_to_look": "Read the gradient derivation section and the algorithm summary. The NMR examples are good for intuition; the specific sequences matter only if you run NMR."
+   },
+   "patterns": [
+    {"problem": "Designing control pulses", "method": "Gradient-based optimal control (GRAPE)"},
+    {"problem": "Optimizing over many parameters cheaply", "method": "Adjoint (backpropagation) gradients"}
+   ],
+   "tags": ["optimal control", "NMR", "GRAPE", "pulse design"],
+   "quiz": {
+    "question": "You want to optimize a pulse with 1,000 time slices. Re-simulating once per slice to get gradients is too slow. What is the trick?",
+    "options": ["Use random search instead of gradients", "Propagate the state forward and the target backward once each, and combine them at every slice", "Reduce the pulse to a few analytical parameters only"],
+    "answer": 1,
+    "explanation": "The adjoint method gives all gradients from two propagations. Random search scales badly with dimension; analytical ansätze (like CRAB) work but restrict the solution space."
+   },
+   "verdict": {"read_full": "yes", "reason": "Foundational for your optimal-control work; the derivation is short."}
+  }
+ ]
+}

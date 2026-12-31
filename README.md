@@ -1,0 +1,67 @@
+# PaperShorts
+
+Three short paper stories a day, picked for my research interests, in an Inshorts-style feed.
+Each card is a 2-minute story. **Go deeper** opens the full breakdown: the problem, why it was
+hard, key idea, methods (with "reach for it when…"), results, claimed vs. shown, assumptions,
+limitations, why it matters to me, jargon and where to start reading.
+
+## Features
+
+- **Daily feed of 3 cards**, one per lane when possible: *Close to your work*, *Your field*, *Wider quantum world*.
+- **Missed cards carry over.** Unread cards from earlier days stay in the feed (marked "Missed · Tue") for 14 days, then live in the archive.
+- **Read / unread** per card (opening "Go deeper" marks it read; this can be turned off).
+- **Guess the method**: a quick quiz on each card. You see the problem and pick the approach before you're told.
+- **Method atlas** builds a "problem type → method" map from every card. Browse it by problem or by method.
+- **Weekend queue (🔖)** for papers worth a proper read.
+- Reactions (🔥 🤯 😴), streak, 4-week activity heatmap, archive search.
+- Keyboard: ↑/↓ or j/k, Enter, r, s, Esc.
+- Reading state is stored in the browser. Export/Import is on the **You** tab.
+
+## How cards are made
+
+`pipeline/run.py` runs once a day:
+
+1. Fetches APS Physics Magazine, PRL, PRX Quantum, Nature, Nature Physics, npj QI and arXiv quant-ph / physics.atom-ph.
+2. Merges duplicates (DOI, arXiv ID, title) and drops papers already shown.
+3. Scores each paper against the keyword lanes in `profile.toml`, with a bonus for curated sources.
+4. An LLM reranks the top 24 for relevance, substance (penalizing vague or hype-heavy abstracts) and how well the story can be told.
+5. For each pick it fetches the arXiv HTML full text and figures, then writes the card. If no LLM key is set, cards show the abstract only.
+
+That is about 4 LLM calls a day, well inside free-tier limits.
+
+## Setup
+
+Get a free Gemini API key at https://aistudio.google.com/apikey.
+
+**Local run**
+```bash
+export GEMINI_API_KEY=...
+python pipeline/run.py --dry-run   # see what would be picked
+python pipeline/run.py             # write today's cards
+cd site && python -m http.server 8000   # open http://localhost:8000
+```
+
+**Automatic (GitHub)**
+1. Push this folder as a GitHub repo.
+2. Settings → Secrets and variables → Actions → add secret `GEMINI_API_KEY`.
+   Optional variable `GEMINI_MODEL` (default `gemini-2.5-flash`).
+3. Settings → Pages → Source: **GitHub Actions**.
+4. Actions → *Daily cards* → *Run workflow* once. It then runs every day at 06:30 UTC.
+
+Other free providers with OpenAI-compatible endpoints (Groq, OpenRouter, GitHub Models) work too.
+See `pipeline/llm.py`.
+
+## Tuning
+
+Edit `profile.toml`: keywords and weights per lane, sources, cards per day. The `about` text is
+what the LLM uses to judge relevance and write the "why this matters to you" section.
+Prompts live in `pipeline/prompts.py`.
+
+## Tests
+
+```bash
+python -m pytest -q
+```
+
+The demo cards in `site/data/demo.json` are shown only until the first real cards exist.
+Kiro wrote them from memory to show the format.

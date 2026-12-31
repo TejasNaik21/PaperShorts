@@ -1,0 +1,168 @@
+# PaperShorts interest profile.
+# Edit keywords and weights here; the daily pipeline reads this file.
+# Matching is case-insensitive substring matching on title + abstract.
+# A keyword found in the title counts double.
+
+[settings]
+# Plain-language description of the reader, given to the LLM for reranking and for
+# the "why this matters to you" section of each card.
+about = """
+PhD researcher in quantum information and quantum sensing. Works on spin ensembles that
+generate quantum correlations and entanglement via cavity coupling or dipolar couplings
+(e.g. distant dipolar field / Bloch-Redfield treatments in liquid NMR, Jeener, Warren group),
+NV centers in diamond, optimal control, and decoherence-free subspaces built from symmetries.
+Also interested in open quantum systems (Markovian vs non-Markovian dynamics, non-Markovianity
+as a resource), twirling and how quantum processes work, quantum error correction, and progress
+in superconducting qubits, trapped ions, neutral atom arrays, quantum networks and memories.
+"""
+cards_per_day = 3
+# How many days of past papers to consider each run.
+lookback_days = 4
+# Bonus added for papers that come from editorially curated sources.
+quality_weight = 2.0
+# Papers scoring below this in every lane are never picked.
+min_score = 3.0
+
+# Lanes are filled in this order: one card per lane per day when possible.
+lane_order = ["research", "field", "world"]
+
+# Papers matching any of these are dropped.
+exclude = ["withdrawn", "erratum", "publisher's note", "retraction"]
+
+[lanes.research]
+label = "Close to your work"
+[lanes.research.keywords]
+"spin ensemble" = 3
+"spin ensembles" = 3
+"spin squeezing" = 3
+"squeezed spin" = 3
+"collective spin" = 2.5
+"one-axis twisting" = 3
+"two-axis" = 1.5
+"superradian" = 2
+"subradian" = 2
+"dipolar coupling" = 2.5
+"dipolar interaction" = 2.5
+"dipolar field" = 3
+"distant dipolar" = 3
+"intermolecular multiple quantum" = 3
+"bloch-redfield" = 3
+"redfield" = 2
+"nmr" = 1.5
+"hyperpolariz" = 1.5
+"nitrogen-vacancy" = 2.5
+"nv center" = 2.5
+"nv centre" = 2.5
+"nv ensemble" = 3
+"spin-cavity" = 3
+"spin–cavity" = 3
+"tavis-cummings" = 3
+"magnon" = 1
+"strong coupling" = 1
+"optimal control" = 2.5
+"quantum control" = 2
+"grape" = 1.5
+"krotov" = 2
+"decoherence-free" = 3
+"noiseless subsystem" = 3
+"dynamical decoupling" = 2
+"entanglement" = 1
+"spin" = 0.5
+
+[lanes.field]
+label = "Your field"
+[lanes.field.keywords]
+"open quantum system" = 3
+"non-markovian" = 3
+"markovian" = 1.5
+"lindblad" = 2
+"master equation" = 2
+"decoherence" = 1.5
+"twirling" = 3
+"randomized compiling" = 3
+"randomized benchmarking" = 2
+"quantum error correction" = 2
+"error mitigation" = 1.5
+"quantum channel" = 1.5
+"process tomography" = 2
+"quantum sensing" = 2.5
+"quantum metrology" = 2.5
+"heisenberg limit" = 2.5
+"standard quantum limit" = 2
+"fisher information" = 1.5
+"magnetometr" = 2
+"entanglement" = 1.5
+"quantum correlation" = 2
+"discord" = 1.5
+"coherence" = 1
+"symmetry" = 0.5
+"control" = 0.5
+
+[lanes.world]
+label = "Wider quantum world"
+[lanes.world.keywords]
+"superconducting qubit" = 2.5
+"transmon" = 2.5
+"fluxonium" = 2
+"trapped ion" = 2.5
+"trapped-ion" = 2.5
+"neutral atom" = 2.5
+"atom array" = 2.5
+"rydberg" = 2
+"optical tweezer" = 2
+"quantum network" = 3
+"quantum repeater" = 3
+"quantum memory" = 2.5
+"quantum internet" = 3
+"logical qubit" = 3
+"fault-tolerant" = 2
+"surface code" = 2
+"quantum processor" = 1.5
+"quantum advantage" = 1.5
+"photonic" = 1
+
+# Feeds to pull. kind = "arxiv" uses the arXiv API; kind = "rss" handles RSS 1.0/2.0 and Atom.
+# quality: 0..1, multiplied by quality_weight. Editorial picks rank higher.
+[[sources]]
+name = "Physics Magazine (APS)"
+kind = "rss"
+url = "https://feeds.aps.org/rss/recent/physics.xml"
+quality = 1.0
+editorial = "APS Physics Magazine pick"
+
+[[sources]]
+name = "Nature"
+kind = "rss"
+url = "https://www.nature.com/nature.rss"
+quality = 0.8
+
+[[sources]]
+name = "Nature Physics"
+kind = "rss"
+url = "https://www.nature.com/nphys.rss"
+quality = 0.8
+
+[[sources]]
+name = "npj Quantum Information"
+kind = "rss"
+url = "https://www.nature.com/npjqi.rss"
+quality = 0.6
+
+[[sources]]
+name = "Physical Review Letters"
+kind = "rss"
+url = "https://feeds.aps.org/rss/recent/prl.xml"
+quality = 0.6
+
+[[sources]]
+name = "PRX Quantum"
+kind = "rss"
+url = "https://feeds.aps.org/rss/recent/prxquantum.xml"
+quality = 0.6
+
+[[sources]]
+name = "arXiv quant-ph"
+kind = "arxiv"
+categories = ["quant-ph", "physics.atom-ph"]
+max_results = 300
+quality = 0.2

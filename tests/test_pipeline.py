@@ -1,0 +1,220 @@
+import json
+import sys
+from datetime import date
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "pipeline"))
+
+import fulltext  # noqa: E402
+import llm  # noqa: E402
+import run  # noqa: E402
+import sources  # noqa: E402
+
+RSS2 = b"""<?xml version="1.0"?>
+<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/">
+<channel><title>Physics</title>
+<item>
+  <title>Spin squeezing of an NV ensemble via cavity-mediated one-axis twisting</title>
+  <link>https://physics.aps.org/articles/v18/1</link>
+  <description>&lt;img src="https://physics.aps.org/fig.png"/&gt;Researchers squeeze a spin ensemble of nitrogen-vacancy centers.</description>
+  <dc:creator>A. Author, B. Author</dc:creator>
+  <pubDate>Mon, 06 Jan 2025 10:00:00 GMT</pubDate>
+  <guid>doi:10.1103/Physics.18.1</guid>
+</item>
+<item>
+  <title>Cooking pasta with lasers</title>
+  <link>https://physics.aps.org/articles/v18/2</link>
+  <description>Unrelated.</description>
+  <pubDate>Mon, 06 Jan 2025 10:00:00 GMT</pubDate>
+</item>
+</channel></rss>"""
+
+RDF = b"""<?xml version="1.0"?>
+<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns="http://purl.org/rss/1.0/"
+  xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:prism="http://prismstandard.org/namespaces/basic/2.0/">
+<item rdf:about="http://link.aps.org/doi/10.1103/PhysRevLett.134.010101">
+  <title>Non-Markovian dynamics of a trapped-ion quantum memory</title>
+  <link>http://link.aps.org/doi/10.1103/PhysRevLett.134.010101</link>
+  <description>We study non-Markovian dephasing of a trapped ion quantum memory.</description>
+  <dc:date>2025-01-05</dc:date>
+  <prism:doi>10.1103/PhysRevLett.134.010101</prism:doi>
+</item>
+</rdf:RDF>"""
+
+ARXIV = b"""<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:arxiv="http://arxiv.org/schemas/atom">
+<entry>
+  <id>http://arxiv.org/abs/2501.01234v2</id>
+  <published>2025-01-05T18:00:00Z</published>
+  <title>Spin squeezing of an NV
+   ensemble via cavity-mediated one-axis twisting</title>
+  <summary>We demonstrate spin squeezing in a nitrogen-vacancy spin ensemble coupled to a cavity.</summary>
+  <author><name>A. Author</name></author>
+  <arxiv:doi>10.1103/Physics.18.1</arxiv:doi>
+</entry>
+<entry>
+  <id>http://arxiv.org/abs/2501.04321v1</id>
+  <published>2025-01-05T18:00:00Z</published>
+  <title>Logical qubits on a neutral atom array with Rydberg gates</title>
+  <summary>We run surface code logical qubits on a neutral atom array.</summary>
+  <author><name>C. Author</name></author>
+</entry>
+</feed>"""
+
+
+def test_parse_rss2_extracts_fields():
+    papers = sources.parse_feed(RSS2, {"name": "Physics Magazine", "quality": 1.0, "editorial": "pick"})
+    assert len(papers) == 2
+    p = papers[0]
+    assert p["title"].startswith("Spin squeezing")
+    assert p["image"] == "https://physics.aps.org/fig.png"
+    assert p["doi"] == "10.1103/Physics.18.1"
+    assert p["authors"] == ["A. Author", "B. Author"]
+    assert p["published"].startswith("2025-01-06")
+    assert "img" not in p["abstract"]
+    assert p["editorial"] == "pick"
+
+
+def test_parse_rdf_uses_prism_doi():
+    papers = sources.parse_feed(RDF, {"name": "PRL", "quality": 0.6})
+    assert papers[0]["doi"] == "10.1103/PhysRevLett.134.010101"
+    assert papers[0]["id"] == "doi:10.1103/physrevlett.134.010101"
+
+
+def test_parse_arxiv_and_dedupe_merges_by_doi():
+    ax = sources.parse_arxiv(ARXIV, {"name": "arXiv", "quality": 0.2})
+    assert ax[0]["arxiv_id"] == "2501.01234"
+    assert ax[0]["title"] == "Spin squeezing of an NV ensemble via cavity-mediated one-axis twisting"
+    mag = sources.parse_feed(RSS2, {"name": "Physics Magazine", "quality": 1.0, "editorial": "pick"})
+    merged = sources.dedupe(ax + mag)
+    squeeze = [p for p in merged if p["title"].startswith("Spin squeezing")]
+    assert len(squeeze) == 1
+    assert squeeze[0]["source"] == "Physics Magazine"  # higher quality copy kept
+    assert squeeze[0]["arxiv_id"] == "2501.01234"  # identifier carried over
+
+
+def test_keyword_scoring_and_lanes():
+    profile = run.load_profile()
+    ax = sources.parse_arxiv(ARXIV, {"name": "arXiv", "quality": 0.2})
+    pasta = sources.parse_feed(RSS2, {"name": "x", "quality": 1.0})[1]
+    scored = run.prescore(ax + [pasta], profile)
+    lanes = {p["title"][:13]: p["lane"] for p in scored}
+    assert lanes["Spin squeezin"] == "research"
+    assert lanes["Logical qubit"] == "world"
+    assert all("pasta" not in p["title"].lower() for p in scored)
+
+
+def test_pick_one_per_lane_then_fill():
+    profile = run.load_profile()
+    cands = [
+        {"id": "a", "lane": "research", "prescore": 10},
+        {"id": "b", "lane": "research", "prescore": 9},
+        {"id": "c", "lane": "world", "prescore": 5},
+        {"id": "d", "lane": "research", "prescore": 8},
+    ]
+    picks = run.pick(cands, profile, 3)
+    assert [p["id"] for p in picks] == ["a", "c", "b"]
+
+
+def test_arxiv_html_extraction(monkeypatch):
+    body = "<p>" + ("The spins couple collectively to the cavity mode. " * 60) + "</p>"
+    page = f"""<html><body><nav>menu</nav><h2>Introduction</h2>{body}
+      <figure><img src="x1.png"><figcaption>Figure 1: Schematic of the setup.</figcaption></figure>
+      <p>Energy <math alttext="E=\\hbar\\omega"><mi>E</mi></math> here.</p>
+      <section class="ltx_bibliography"><p>[1] Some reference</p></section></body></html>"""
+    monkeypatch.setattr(fulltext, "fetch_url", lambda *a, **k: page.encode())
+    out = fulltext.arxiv_fulltext("2501.01234")
+    assert out["basis"] == "full text"
+    assert out["figures"][0]["src"] == "https://arxiv.org/html/2501.01234/x1.png"
+    assert "Schematic" in out["figures"][0]["caption"]
+    assert "$E=\\hbar\\omega$" in out["text"]
+    assert "Some reference" not in out["text"]
+    assert "menu" not in out["text"]
+
+
+def test_parse_json_tolerates_fences():
+    assert llm.parse_json('```json\n{"a": 1}\n```') == {"a": 1}
+    assert llm.parse_json('Sure! {"a": 2} hope that helps') == {"a": 2}
+
+
+@pytest.fixture
+def sandbox(tmp_path, monkeypatch):
+    monkeypatch.setattr(run, "DATA", tmp_path / "data")
+    monkeypatch.setattr(run, "STATE", tmp_path / "state")
+    monkeypatch.setattr(run.time, "sleep", lambda s: None)
+
+    def fake_fetch(src):
+        if src["kind"] == "arxiv":
+            return sources.parse_arxiv(ARXIV, src)
+        if "physics.xml" in src["url"]:
+            return sources.parse_feed(RSS2, src)
+        if "prl.xml" in src["url"]:
+            return sources.parse_feed(RDF, src)
+        return []
+
+    monkeypatch.setattr(run, "fetch_source", fake_fetch)
+    monkeypatch.setattr(run, "find_arxiv_by_title", lambda t: "")
+    return tmp_path
+
+
+def read_cards(tmp_path):
+    index = json.loads((tmp_path / "data" / "index.json").read_text())
+    out = []
+    for m in index["months"]:
+        out += json.loads((tmp_path / "data" / f"cards-{m}.json").read_text())
+    return out
+
+
+def test_end_to_end_without_llm(sandbox, monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("LLM_PROVIDER", raising=False)
+    assert run.main(["--date", "2025-01-06"]) == 0
+    cards = read_cards(sandbox)
+    assert len(cards) == 3
+    assert {c["lane"] for c in cards} == {"research", "field", "world"}
+    assert all(c["deep"] is None and c["date"] == "2025-01-06" for c in cards)
+
+    # Running again the same day adds nothing; the next day never repeats a paper.
+    assert run.main(["--date", "2025-01-06"]) == 0
+    assert len(read_cards(sandbox)) == 3
+    assert run.main(["--date", "2025-01-07"]) == 0
+    assert len(read_cards(sandbox)) == 3
+
+
+def test_end_to_end_with_fake_llm(sandbox, monkeypatch):
+    monkeypatch.setenv("LLM_PROVIDER", "gemini")
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.setattr(run, "arxiv_fulltext", lambda i: {
+        "text": "full paper text", "figures": [{"src": "https://arxiv.org/html/x/x1.png", "caption": "Fig 1"}],
+        "basis": "full text"})
+    calls = []
+
+    def fake_llm(system, prompt, temperature=0.4, retries=4):
+        calls.append(system)
+        if system == run.prompts.RERANK_SYSTEM:
+            ids = [json.loads(line)["id"] for line in prompt.split("Candidates:\n")[1].split("\n\nReturn:")[0].splitlines()]
+            return {"ratings": [{"id": i, "relevance": 8, "substance": 7, "story": 6, "lane": "field", "reason": "ok"} for i in ids]}
+        return {
+            "hook": "A hook", "teaser": "t", "story": "s", "emoji": "🧲",
+            "deep": {"problem": "p", "methods": [{"name": "m"}]},
+            "patterns": [{"problem": "P", "method": "M"}, {"bad": 1}],
+            "tags": ["x"], "quiz": {"question": "q", "options": ["a", "b", "c"], "answer": 2, "explanation": "e"},
+            "verdict": {"read_full": "yes", "reason": "r"}, "best_figure": 0,
+        }
+
+    monkeypatch.setattr(run.llm, "complete_json", fake_llm)
+    assert run.main(["--date", "2025-01-06"]) == 0
+    cards = read_cards(sandbox)
+    assert len(cards) == 3
+    c = cards[0]
+    assert c["hook"] == "A hook" and c["basis"] == "full text"
+    assert c["image"] == "https://arxiv.org/html/x/x1.png"
+    assert c["patterns"] == [{"problem": "P", "method": "M"}]
+    assert c["quiz"]["answer"] == 2
+    assert calls.count(run.prompts.RERANK_SYSTEM) == 1
+    # ratings are cached so the next run doesn't re-rate the same papers
+    assert json.loads((sandbox / "state" / "ratings.json").read_text())
