@@ -8,7 +8,9 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "pipeline"))
 
+import figures  # noqa: E402
 import fulltext  # noqa: E402
+import taste  # noqa: E402
 import llm  # noqa: E402
 import run  # noqa: E402
 import sources  # noqa: E402
@@ -144,6 +146,7 @@ def test_parse_json_tolerates_fences():
 def sandbox(tmp_path, monkeypatch):
     monkeypatch.setattr(run, "DATA", tmp_path / "data")
     monkeypatch.setattr(run, "STATE", tmp_path / "state")
+    monkeypatch.setattr(run, "FEEDBACK", tmp_path / "feedback")
     monkeypatch.setattr(run.time, "sleep", lambda s: None)
 
     def fake_fetch(src):
@@ -189,12 +192,18 @@ def test_end_to_end_with_fake_llm(sandbox, monkeypatch):
     monkeypatch.setenv("LLM_PROVIDER", "gemini")
     monkeypatch.setenv("GEMINI_API_KEY", "test")
     monkeypatch.setattr(run, "arxiv_fulltext", lambda i: {
-        "text": "full paper text", "figures": [{"src": "https://arxiv.org/html/x/x1.png", "caption": "Fig 1"}],
+        "text": "full paper text",
+        "figures": [{"src": "https://arxiv.org/html/x/x1.png", "caption": "Fidelity versus time"},
+                    {"src": "https://arxiv.org/html/x/x2.png", "caption": "Experimental setup"}],
         "basis": "full text"})
+    monkeypatch.setattr(figures, "fetch_url", lambda *a, **k: b"\x89PNG fake")
     calls = []
 
-    def fake_llm(system, prompt, temperature=0.4, retries=4):
+    def fake_llm(system, prompt, temperature=0.4, retries=4, images=None):
         calls.append(system)
+        if system == figures.SYSTEM:
+            assert len(images) == 2
+            return {"paper_kind": "experiment", "figure": 1, "figure_kind": "setup", "why": "w"}
         if system == run.prompts.RERANK_SYSTEM:
             ids = [json.loads(line)["id"] for line in prompt.split("Candidates:\n")[1].split("\n\nReturn:")[0].splitlines()]
             return {"ratings": [{"id": i, "relevance": 8, "substance": 7, "story": 6, "lane": "field", "reason": "ok"} for i in ids]}
@@ -212,7 +221,9 @@ def test_end_to_end_with_fake_llm(sandbox, monkeypatch):
     assert len(cards) == 3
     c = cards[0]
     assert c["hook"] == "A hook" and c["basis"] == "full text"
-    assert c["image"] == "https://arxiv.org/html/x/x1.png"
+    assert c["image"] == "https://arxiv.org/html/x/x2.png"
+    assert c["paper_kind"] == "experiment" and c["figure_checked"]
+    assert c["published"] == "2025-01"
     assert c["patterns"] == [{"problem": "P", "method": "M"}]
     assert c["quiz"]["answer"] == 2
     assert calls.count(run.prompts.RERANK_SYSTEM) == 1
@@ -239,7 +250,7 @@ def test_gemini_404_switches_to_available_model(monkeypatch):
     monkeypatch.setattr(llm, "_pick_available_gemini_model", lambda: "gemini-9-flash")
     used = []
 
-    def fake_call(system, prompt, temperature):
+    def fake_call(system, prompt, temperature, images=None):
         used.append(llm.model_name())
         if llm.model_name() == "retired-model":
             raise urllib.error.HTTPError("u", 404, "nf", {}, io.BytesIO(b""))
@@ -260,7 +271,7 @@ def test_abstract_only_cards_are_rewritten_later(sandbox, monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "k")
     monkeypatch.setattr(run, "arxiv_fulltext", lambda i: {"text": "", "figures": [], "basis": ""})
     monkeypatch.setattr(run.llm, "complete_json", lambda *a, **k: {
-        "hook": "Fixed", "story": "s", "deep": {"problem": "p"}, "patterns": [], "ratings": []})
+        "hook": "Fixed", "story": "s", "deep": {"problem": "p"}, "patterns": [], "ratings": [], "figure": -1})
     run.main(["--date", "2025-01-06"])
     cards = read_cards(sandbox)
     assert len(cards) == 3
@@ -270,3 +281,82 @@ def test_abstract_only_cards_are_rewritten_later(sandbox, monkeypatch):
 def test_protocol_relative_image_gets_https():
     p = sources.make_paper(title="t", image="//cdn.journals.aps.org/x.png")
     assert p["image"] == "https://cdn.journals.aps.org/x.png"
+
+
+def test_caption_fallback_prefers_schematics_and_rejects_plots():
+    figs = [{"src": "a.png", "caption": "Logical error rate versus code distance."},
+            {"src": "b.png", "caption": "Schematic of the experimental setup: NV ensemble in a cavity."},
+            {"src": "c.png", "caption": "Histogram of outcomes."}]
+    assert figures.choose_by_caption(figs) == 1
+    assert figures.choose_by_caption([figs[0], figs[2]]) == -1
+
+
+def test_no_suitable_figure_keeps_journal_image_else_generated_art(monkeypatch):
+    monkeypatch.setattr(run, "choose_figure", lambda *a: {"index": -1, "paper_kind": "theory", "figure_kind": "", "method": "vision"})
+    card = {"title": "t", "abstract": "", "feed_image": "https://cdn.journals.aps.org/k.png", "image": "x"}
+    run.apply_figure(card, [{"src": "plot.png", "caption": "plot"}])
+    assert card["image"] == "https://cdn.journals.aps.org/k.png"
+    card = {"title": "t", "abstract": "", "feed_image": "", "image": "x"}
+    run.apply_figure(card, [{"src": "plot.png", "caption": "plot"}])
+    assert card["image"] == ""
+
+
+def test_published_month():
+    assert run.published_month({"published": "2026-12-30T10:00:00+00:00"}) == "2026-12"
+    assert run.published_month({"published": "", "arxiv_id": "2612.49084"}) == "2026-12"
+    assert run.published_month({"published": "", "arxiv_id": ""}) == ""
+
+
+def _fb(tmp_path, name, **kw):
+    d = tmp_path / "feedback"
+    d.mkdir(exist_ok=True)
+    (d / name).write_text(json.dumps(kw))
+    return d
+
+
+def _card(cid, day, tags, title="t"):
+    return {"id": cid, "date": day, "lane": "field", "title": title, "abstract": "", "tags": tags}
+
+
+def test_taste_needs_two_cards_and_forgets(tmp_path):
+    profile = run.load_profile()
+    today = date(2026, 6, 1)
+    cards = [_card("a", "2026-05-30", ["Twirling"]), _card("b", "2026-05-25", ["twirling", "NMR"]),
+             _card("c", "2026-05-20", ["solar cells"]), _card("old1", "2025-06-01", ["photonics"]),
+             _card("old2", "2025-06-02", ["photonics"])]
+    fb = _fb(tmp_path, "dev-1.json", updated="2026-05-31", reactions={"a": "fire", "b": "mind", "c": "meh", "old1": "fire", "old2": "fire"})
+    t = taste.update(cards, profile, fb, {}, today)
+    assert t["terms"]["twirling"] > 0          # two cards agree
+    assert "solar cells" not in t["terms"]     # one stray 😴 doesn't count
+    assert "photonics" not in t["terms"]       # older than 180 days: forgotten
+    assert "nmr" not in t["terms"]             # appears on one card only
+
+
+def test_taste_bonus_is_capped_and_newest_device_wins(tmp_path):
+    fb = _fb(tmp_path, "dev-old.json", updated="2026-01-01", reactions={"a": "fire"})
+    _fb(tmp_path, "dev-new.json", updated="2026-02-01", reactions={"a": "meh"})
+    assert taste.load_feedback(fb)["a"] == -1.0
+    t = {"terms": {"twirling": 9.0, "spin": 9.0}}
+    assert taste.bonus({"title": "twirling spin", "abstract": ""}, t) == taste.MAX_BONUS
+
+
+def test_taste_notes_rewritten_weekly_from_bounded_window(tmp_path, monkeypatch):
+    profile = run.load_profile()
+    monkeypatch.setenv("LLM_PROVIDER", "gemini")
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    seen = {}
+
+    def fake(system, prompt, **kw):
+        seen["prompt"] = prompt
+        return {"summary": "Likes symmetry methods.", "likes": ["symmetry"], "dislikes": []}
+
+    monkeypatch.setattr(taste.llm, "complete_json", fake)
+    cards = [_card(f"c{i}", f"2026-05-{10 + i:02d}", ["x"], title=f"Paper {i}") for i in range(8)]
+    cards.append(_card("ancient", "2026-01-01", ["x"], title="Ancient paper"))
+    fb = _fb(tmp_path, "d.json", updated="2026-05-31", reactions={c["id"]: "fire" for c in cards})
+    t = taste.update(cards, profile, fb, {}, date(2026, 6, 1))
+    assert t["notes"]["summary"] == "Likes symmetry methods." and t["notes_updated"] == "2026-06-01"
+    assert "Ancient paper" not in seen["prompt"]  # only the last 60 days are shown to the model
+    seen.clear()
+    t2 = taste.update(cards, profile, fb, t, date(2026, 6, 3))  # within a week: no rewrite
+    assert not seen and t2["notes"] == t["notes"]

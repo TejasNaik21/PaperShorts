@@ -28,12 +28,15 @@ sys.path.insert(0, str(Path(__file__).parent))
 
 import llm  # noqa: E402
 import prompts  # noqa: E402
+import taste as taste_mod  # noqa: E402
+from figures import choose_figure  # noqa: E402
 from fulltext import arxiv_fulltext  # noqa: E402
 from sources import dedupe, fetch_source, find_arxiv_by_title  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "site" / "data"
 STATE = ROOT / "state"
+FEEDBACK = ROOT / "feedback"
 RERANK_POOL = 24
 
 
@@ -115,23 +118,25 @@ def is_recent(paper: dict, today: date, lookback_days: int) -> bool:
     return today - timedelta(days=lookback_days) <= published <= today + timedelta(days=1)
 
 
-def prescore(papers: list[dict], profile: dict) -> list[dict]:
+def prescore(papers: list[dict], profile: dict, taste: dict | None = None) -> list[dict]:
     settings = profile["settings"]
     out = []
     for p in papers:
         lanes = keyword_scores(p, profile)
         best_lane = max(lanes, key=lanes.get)
-        if lanes[best_lane] < settings.get("min_score", 3.0):
+        learned = taste_mod.bonus(p, taste or {})
+        if lanes[best_lane] + min(learned, 0) < settings.get("min_score", 3.0):
             continue
         p = dict(p)
         p["lane_scores"] = lanes
         p["lane"] = best_lane
-        p["prescore"] = lanes[best_lane] + settings.get("quality_weight", 2.0) * p["quality"] * 3
+        p["taste_bonus"] = learned
+        p["prescore"] = lanes[best_lane] + settings.get("quality_weight", 2.0) * p["quality"] * 3 + learned
         out.append(p)
     return sorted(out, key=lambda p: -p["prescore"])
 
 
-def rerank(cands: list[dict], profile: dict, cache: dict) -> None:
+def rerank(cands: list[dict], profile: dict, cache: dict, taste: dict | None = None) -> None:
     """Add LLM ratings in place. Uses a cache so the same paper is never rated twice."""
     todo = [c for c in cands if c["id"] not in cache]
     if todo and llm.available():
@@ -146,7 +151,9 @@ def rerank(cands: list[dict], profile: dict, cache: dict) -> None:
         try:
             out = llm.complete_json(
                 prompts.RERANK_SYSTEM,
-                prompts.RERANK_PROMPT.format(about=profile["settings"].get("about", ""), candidates="\n".join(lines)),
+                prompts.RERANK_PROMPT.format(about=profile["settings"].get("about", ""),
+                                             taste=taste_mod.notes_for_prompt(taste or {}),
+                                             candidates="\n".join(lines)),
                 temperature=0.2,
             )
             for r in out.get("ratings", []):
@@ -195,6 +202,16 @@ def pick(cands: list[dict], profile: dict, n: int) -> list[dict]:
 
 # ---------- cards ----------
 
+def published_month(paper: dict) -> str:
+    """YYYY-MM of publication: the feed date if known, else derived from a new-style arXiv ID (YYMM.NNNNN)."""
+    if paper.get("published"):
+        return paper["published"][:7]
+    aid = paper.get("arxiv_id", "")
+    if len(aid) >= 4 and aid[:4].isdigit() and "." in aid:
+        return f"20{aid[:2]}-{aid[2:4]}"
+    return ""
+
+
 def card_id(paper: dict) -> str:
     return hashlib.sha1(paper["id"].encode()).hexdigest()[:12]
 
@@ -226,11 +243,14 @@ def base_card(paper: dict, lane: str, profile: dict, today: date) -> dict:
         "arxiv_id": arxiv_id,
         "doi": paper.get("doi", ""),
         "image": paper.get("image", ""),
+        "feed_image": paper.get("image", ""),
         "image_caption": "",
         "abstract": paper["abstract"],
+        "published": published_month(paper),
         "basis": "abstract only",
         "model": "",
         "reason": (paper.get("rating") or {}).get("reason", ""),
+        "taste_bonus": round(paper.get("taste_bonus", 0.0), 2),
     }
 
 
@@ -248,6 +268,23 @@ def fallback_card(card: dict) -> dict:
         "verdict": None,
     })
     return card
+
+
+def apply_figure(card: dict, figures: list[dict]) -> None:
+    """Set the cover: setup/schematic for experiments, a pictorial diagram for theory. If the paper has
+    none, keep the journal's own feed image (APS key images are editor-chosen), else no image, and
+    the app draws generated art."""
+    pick = choose_figure(card["title"], card.get("abstract", ""), figures)
+    card["figure_checked"] = True
+    card["paper_kind"] = pick["paper_kind"]
+    if pick["index"] >= 0:
+        fig = figures[pick["index"]]
+        card["image"], card["image_caption"] = fig["src"], fig["caption"]
+        card["figure_kind"] = pick["figure_kind"]
+    elif card.get("feed_image"):
+        card["image"], card["image_caption"], card["figure_kind"] = card["feed_image"], "", "journal image"
+    else:
+        card["image"], card["image_caption"], card["figure_kind"] = "", "", ""
 
 
 def build_card(paper: dict, profile: dict, today: date, existing: list[dict]) -> dict:
@@ -284,13 +321,7 @@ def build_card(paper: dict, profile: dict, today: date, existing: list[dict]) ->
         log(f"card generation failed for {paper['title'][:60]}: {err}")
         return fallback_card(card)
 
-    best = out.get("best_figure", -1)
-    if isinstance(best, int) and 0 <= best < len(figures):
-        card["image"] = figures[best]["src"]
-        card["image_caption"] = figures[best]["caption"]
-    elif figures and not card["image"]:
-        card["image"] = figures[0]["src"]
-        card["image_caption"] = figures[0]["caption"]
+    apply_figure(card, figures)
 
     quiz = out.get("quiz")
     if not (isinstance(quiz, dict) and isinstance(quiz.get("options"), list) and len(quiz["options"]) >= 2
@@ -313,28 +344,57 @@ def build_card(paper: dict, profile: dict, today: date, existing: list[dict]) ->
     return card
 
 
-def retry_fallbacks(existing: list[dict], profile: dict, today: date, days: int = 3, limit: int = 3) -> list[dict]:
-    """Rewrite recent abstract-only cards (from LLM outages or rate limits) now that the LLM may work.
-    Keeps the card's original date and lane so the feed doesn't shuffle."""
-    if not llm.available():
-        return []
+def _paper_from_card(old: dict, profile: dict) -> dict:
+    feed_image = old.get("feed_image")
+    if feed_image is None:  # cards written before feed_image existed
+        img = old.get("image", "")
+        feed_image = "" if "arxiv.org/html" in img else img
+    return {
+        "id": old["paper_id"], "title": old["title"], "abstract": old.get("abstract", ""),
+        "url": old["url"], "authors": old.get("authors", []), "source": old["source"],
+        "editorial": old.get("editorial", ""), "image": feed_image,
+        "doi": old.get("doi", ""), "arxiv_id": old.get("arxiv_id", ""), "published": "",
+        "lane": old["lane"] if old["lane"] in profile["lanes"] else next(iter(profile["lanes"])),
+    }
+
+
+def refresh_recent(existing: list[dict], profile: dict, today: date, days: int = 3, limit: int = 3) -> list[dict]:
+    """Repair recent cards, keeping their date and lane so the feed doesn't shuffle:
+    - abstract-only cards (from LLM outages or rate limits) are rewritten in full;
+    - cards from before the figure rules get their cover re-chosen and a publication month."""
     cutoff = (today - timedelta(days=days)).isoformat()
-    todo = [c for c in existing if c.get("deep") is None and c["date"] >= cutoff][:limit]
-    fixed = []
-    for old in todo:
-        paper = {
-            "id": old["paper_id"], "title": old["title"], "abstract": old.get("abstract", ""),
-            "url": old["url"], "authors": old.get("authors", []), "source": old["source"],
-            "editorial": old.get("editorial", ""), "image": old.get("image", ""),
-            "doi": old.get("doi", ""), "arxiv_id": old.get("arxiv_id", ""),
-            "lane": old["lane"] if old["lane"] in profile["lanes"] else next(iter(profile["lanes"])),
-        }
-        card = build_card(paper, profile, date.fromisoformat(old["date"]), existing)
-        if card.get("deep"):
-            fixed.append(card)
-            log(f"rewrote abstract-only card: {old['title'][:70]}")
-        time.sleep(6)
-    return fixed
+    recent = [c for c in existing if c["date"] >= cutoff]
+    updated = []
+    if llm.available():
+        for old in [c for c in recent if c.get("deep") is None][:limit]:
+            card = build_card(_paper_from_card(old, profile), profile, date.fromisoformat(old["date"]), existing)
+            if card.get("deep"):
+                card["published"] = old.get("published") or card["published"]
+                updated.append(card)
+                log(f"rewrote abstract-only card: {old['title'][:70]}")
+            time.sleep(6)
+    done = {c["id"] for c in updated}
+    for old in recent:
+        if old["id"] in done or old.get("figure_checked"):
+            continue
+        card = dict(old)
+        paper = _paper_from_card(old, profile)
+        card["feed_image"] = paper["image"]
+        card["published"] = old.get("published") or published_month(paper) or old["date"][:7]
+        figures = arxiv_fulltext(card["arxiv_id"])["figures"] if card.get("arxiv_id") else []
+        apply_figure(card, figures)
+        updated.append(card)
+        log(f"re-chose cover ({card.get('figure_kind') or 'generated art'}): {old['title'][:60]}")
+    return updated
+
+
+def refresh_taste(cards: list[dict], profile: dict, today: date) -> dict:
+    previous = load_json(DATA / "taste.json", {})
+    taste = taste_mod.update(cards, profile, FEEDBACK, previous, today)
+    save_json(DATA / "taste.json", taste)
+    log(f"taste: {len(taste['terms'])} learned terms from {taste['stats']['feedback_cards']} cards with feedback"
+        + ("; note updated" if taste.get("notes_updated") == today.isoformat() else ""))
+    return taste
 
 
 # ---------- main ----------
@@ -353,10 +413,13 @@ def main(argv: list[str] | None = None) -> int:
 
     existing = load_all_cards()
     if not args.dry_run:
-        fixed = retry_fallbacks(existing, profile, today)
+        fixed = refresh_recent(existing, profile, today)
         if fixed:
             write_cards(fixed)
             existing = load_all_cards()
+        taste = refresh_taste(existing, profile, today)
+    else:
+        taste = load_json(DATA / "taste.json", {})
     already_today = [c for c in existing if c["date"] == today.isoformat()]
     if len(already_today) >= n and not args.force and not args.dry_run:
         log(f"{today} already has {len(already_today)} cards; nothing to do (use --force to add more)")
@@ -381,7 +444,7 @@ def main(argv: list[str] | None = None) -> int:
         if p["id"] not in used and not is_excluded(p, profile)
         and is_recent(p, today, int(settings.get("lookback_days", 4)))
     ]
-    cands = prescore(papers, profile)[:RERANK_POOL]
+    cands = prescore(papers, profile, taste)[:RERANK_POOL]
     log(f"{len(papers)} new papers, {len(cands)} candidates after keyword scoring")
     if not cands:
         return 0
@@ -390,7 +453,7 @@ def main(argv: list[str] | None = None) -> int:
     cache = load_json(cache_path, {})
     cutoff = (today - timedelta(days=21)).isoformat()
     cache = {k: v for k, v in cache.items() if v.get("rated", "9999") >= cutoff}
-    rerank(cands, profile, cache)
+    rerank(cands, profile, cache, taste)
     picks = pick(cands, profile, n)
 
     for c in picks:
