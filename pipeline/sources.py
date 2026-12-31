@@ -111,6 +111,7 @@ def make_paper(**kw) -> dict:
         "image": "",
         "doi": "",
         "arxiv_id": "",
+        "status": "",  # "peer-reviewed" (journal) or "preprint"
     }
     paper.update(kw)
     if paper["image"].startswith("//"):  # APS feeds use protocol-relative image URLs
@@ -177,6 +178,7 @@ def parse_feed(xml_bytes: bytes, source: dict) -> list[dict]:
                 source=source["name"],
                 quality=float(source.get("quality", 0.5)),
                 editorial=source.get("editorial", ""),
+                status="peer-reviewed",
                 image=image,
                 doi=doi or _find_doi(identifier, link),
                 arxiv_id=_find_arxiv_id(link, identifier),
@@ -200,6 +202,7 @@ def parse_arxiv(xml_bytes: bytes, source: dict) -> list[dict]:
         arxiv_id = m.group(1)
         authors = [a.findtext(f"{ATOM_NS}name", "").strip() for a in entry.findall(f"{ATOM_NS}author")]
         doi = entry.findtext(f"{ARXIV_NS}doi", "") or ""
+        journal_ref = entry.findtext(f"{ARXIV_NS}journal_ref", "") or ""
         papers.append(
             make_paper(
                 title=entry.findtext(f"{ATOM_NS}title", ""),
@@ -212,6 +215,7 @@ def parse_arxiv(xml_bytes: bytes, source: dict) -> list[dict]:
                 editorial=source.get("editorial", ""),
                 doi=doi.strip(),
                 arxiv_id=arxiv_id,
+                status="peer-reviewed" if (doi.strip() or journal_ref.strip()) else "preprint",
             )
         )
     return papers
@@ -248,6 +252,26 @@ def find_arxiv_by_title(title: str) -> str:
     return ""
 
 
+def find_arxiv_via_openalex(doi: str) -> str:
+    """OpenAlex lists all known copies of a paper; return the arXiv ID if one is an arXiv preprint."""
+    if not doi:
+        return ""
+    url = "https://api.openalex.org/works/doi:" + urllib.parse.quote(doi, safe="/")
+    try:
+        import json
+        work = json.loads(fetch_url(url, timeout=20, retries=1))
+    except Exception:
+        return ""
+    for loc in work.get("locations") or []:
+        for key in ("landing_page_url", "pdf_url"):
+            u = (loc or {}).get(key) or ""
+            if "arxiv.org/" in u:
+                m = _ARXIV_ID_RE.search(u.split("arxiv.org/", 1)[1].split("/", 1)[-1])
+                if m:
+                    return m.group(1)
+    return ""
+
+
 def fetch_source(source: dict) -> list[dict]:
     kind = source.get("kind", "rss")
     if kind == "arxiv":
@@ -273,6 +297,8 @@ def dedupe(papers: list[dict]) -> list[dict]:
             existing = paper["id"]
         else:
             kept = merged[existing]
+            if paper.get("status") == "peer-reviewed":
+                kept["status"] = "peer-reviewed"
             for field in ("doi", "arxiv_id", "image", "abstract", "editorial"):
                 if not kept[field] and paper[field]:
                     kept[field] = paper[field]

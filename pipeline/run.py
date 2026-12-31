@@ -27,11 +27,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 
 import llm  # noqa: E402
+import grounding  # noqa: E402
 import prompts  # noqa: E402
 import taste as taste_mod  # noqa: E402
 from figures import choose_figure  # noqa: E402
 from fulltext import arxiv_fulltext  # noqa: E402
-from sources import dedupe, fetch_source, find_arxiv_by_title  # noqa: E402
+from sources import dedupe, fetch_source, find_arxiv_by_title, find_arxiv_via_openalex  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "site" / "data"
@@ -247,6 +248,7 @@ def base_card(paper: dict, lane: str, profile: dict, today: date) -> dict:
         "image_caption": "",
         "abstract": paper["abstract"],
         "published": published_month(paper),
+        "status": paper.get("status", ""),
         "basis": "abstract only",
         "model": "",
         "reason": (paper.get("rating") or {}).get("reason", ""),
@@ -255,11 +257,12 @@ def base_card(paper: dict, lane: str, profile: dict, today: date) -> dict:
 
 
 def fallback_card(card: dict) -> dict:
-    """Card without an LLM: the abstract becomes the story; no deep dive."""
+    """Card without generated text: the story is the abstract, verbatim (the authors' own words)."""
     card.update({
         "hook": card["title"],
         "teaser": "",
         "story": card["abstract"],
+        "story_is_abstract": True,
         "emoji": "📄",
         "deep": None,
         "patterns": [],
@@ -287,23 +290,43 @@ def apply_figure(card: dict, figures: list[dict]) -> None:
         card["image"], card["image_caption"], card["figure_kind"] = "", "", ""
 
 
-def build_card(paper: dict, profile: dict, today: date, existing: list[dict]) -> dict:
+def get_fulltext(paper: dict) -> dict:
+    """Find the paper's arXiv version (directly, via OpenAlex, or by exact title) and fetch its text."""
+    arxiv_id = paper.get("arxiv_id", "")
+    if not arxiv_id and paper.get("doi"):
+        arxiv_id = find_arxiv_via_openalex(paper["doi"])
+    if not arxiv_id:
+        arxiv_id = find_arxiv_by_title(paper["title"])
+    full = arxiv_fulltext(arxiv_id) if arxiv_id else {"text": "", "figures": [], "basis": ""}
+    full["arxiv_id"] = arxiv_id
+    return full
+
+
+def _valid_quiz(quiz) -> dict | None:
+    if (isinstance(quiz, dict) and isinstance(quiz.get("options"), list) and len(quiz["options"]) >= 2
+            and isinstance(quiz.get("answer"), int) and 0 <= quiz["answer"] < len(quiz["options"])
+            and quiz.get("question")):
+        return quiz
+    return None
+
+
+def build_card(paper: dict, profile: dict, today: date, existing: list[dict], full: dict | None = None) -> dict:
     card = base_card(paper, paper["lane"], profile, today)
     if not llm.available():
         return fallback_card(card)
 
-    if not card["arxiv_id"]:
-        found = find_arxiv_by_title(paper["title"])
-        if found:
-            card["arxiv_id"] = found
-            card["pdf"] = f"https://arxiv.org/pdf/{found}"
-    full = arxiv_fulltext(card["arxiv_id"]) if card["arxiv_id"] else {"text": "", "figures": [], "basis": ""}
-    text = full["text"] or f"ABSTRACT ONLY (full text unavailable):\n{paper['abstract']}"
-    basis = full["basis"] or "abstract only"
-    figures = full["figures"]
+    if full is None:
+        full = get_fulltext(paper)
+    if full.get("arxiv_id") and not card["arxiv_id"]:
+        card["arxiv_id"] = full["arxiv_id"]
+        card["pdf"] = f"https://arxiv.org/pdf/{full['arxiv_id']}"
+    has_full = bool(full.get("text"))
+    source_text = full["text"] if has_full else paper["abstract"]
+    basis = "full text" if has_full else "abstract only"
+    figures = full.get("figures", [])
 
     problems, methods = atlas_vocab(existing)
-    prompt = prompts.CARD_PROMPT.format(
+    base_prompt = prompts.CARD_PROMPT.format(
         about=profile["settings"].get("about", ""),
         title=paper["title"],
         authors=", ".join(paper["authors"][:8]) or "unknown",
@@ -313,31 +336,44 @@ def build_card(paper: dict, profile: dict, today: date, existing: list[dict]) ->
         figures="\n".join(f"{i}: {f['caption'][:250]}" for i, f in enumerate(figures)) or "none",
         problem_vocab=", ".join(problems) or "(empty, you are starting it)",
         method_vocab=", ".join(methods) or "(empty, you are starting it)",
-        text=text,
-    )
-    try:
-        out = llm.complete_json(prompts.CARD_SYSTEM, prompt, temperature=0.5)
-    except llm.LLMError as err:
-        log(f"card generation failed for {paper['title'][:60]}: {err}")
+        text=source_text if has_full else "ABSTRACT ONLY:\n" + source_text,
+    ) + ("" if has_full else prompts.CARD_SHORT_PROMPT_NOTE)
+
+    prompt, clean, report, out = base_prompt, None, None, None
+    for attempt in range(2):  # one retry, told exactly which quotes failed
+        try:
+            out = llm.complete_json(prompts.CARD_SYSTEM, prompt, temperature=0.3)
+        except llm.LLMError as err:
+            log(f"card generation failed for {paper['title'][:60]}: {err}")
+            return fallback_card(card)
+        clean, report = grounding.verify_card(out, source_text, paper["title"])
+        ok = grounding.passes(clean) if has_full else grounding.passes_short(clean)
+        log(f"  grounding (attempt {attempt + 1}): {report.quotes_verified}/{report.quotes_total} quotes verified, "
+            f"removed {len(report.removed)} parts, {report.numbers_removed} sentences with unknown numbers")
+        if ok:
+            break
+        bad = "\n".join(f"- {q}" for q in report.unverified_quotes[:12]) or "- (too few supported parts)"
+        prompt = base_prompt + prompts.CARD_RETRY_NOTE.format(bad=bad)
+    else:
+        log(f"  not enough verifiable content; showing the abstract instead: {paper['title'][:60]}")
+        apply_figure(card, figures)
         return fallback_card(card)
 
     apply_figure(card, figures)
-
-    quiz = out.get("quiz")
-    if not (isinstance(quiz, dict) and isinstance(quiz.get("options"), list) and len(quiz["options"]) >= 2
-            and isinstance(quiz.get("answer"), int) and 0 <= quiz["answer"] < len(quiz["options"])):
-        quiz = None
-
+    deep = clean["deep"] if has_full else None
+    quiz = _valid_quiz(out.get("quiz")) if has_full and deep and deep.get("methods") else None
     card.update({
-        "hook": out.get("hook") or paper["title"],
-        "teaser": out.get("teaser", ""),
-        "story": out.get("story") or paper["abstract"],
+        "hook": clean["hook"],
+        "teaser": clean["teaser"],
+        "hook_quotes": clean["hook_quotes"],
+        "story": clean["story"],
         "emoji": out.get("emoji", "📄"),
-        "deep": out.get("deep"),
+        "deep": deep,
         "patterns": [p for p in out.get("patterns", []) if isinstance(p, dict) and p.get("problem") and p.get("method")],
         "tags": [t for t in out.get("tags", []) if isinstance(t, str)][:6],
         "quiz": quiz,
-        "verdict": out.get("verdict"),
+        "verdict": out.get("verdict") if has_full else None,
+        "grounding": report.as_dict(),
         "basis": basis,
         "model": llm.model_name(),
     })
@@ -354,24 +390,27 @@ def _paper_from_card(old: dict, profile: dict) -> dict:
         "url": old["url"], "authors": old.get("authors", []), "source": old["source"],
         "editorial": old.get("editorial", ""), "image": feed_image,
         "doi": old.get("doi", ""), "arxiv_id": old.get("arxiv_id", ""), "published": "",
+        "status": old.get("status", ""),
         "lane": old["lane"] if old["lane"] in profile["lanes"] else next(iter(profile["lanes"])),
     }
 
 
 def refresh_recent(existing: list[dict], profile: dict, today: date, days: int = 3, limit: int = 3) -> list[dict]:
     """Repair recent cards, keeping their date and lane so the feed doesn't shuffle:
-    - abstract-only cards (from LLM outages or rate limits) are rewritten in full;
+    - cards without quote checking (older format, LLM outages, rate limits) are rewritten, at most
+      twice per card;
     - cards from before the figure rules get their cover re-chosen and a publication month."""
     cutoff = (today - timedelta(days=days)).isoformat()
     recent = [c for c in existing if c["date"] >= cutoff]
     updated = []
     if llm.available():
-        for old in [c for c in recent if c.get("deep") is None][:limit]:
+        todo = [c for c in recent if "grounding" not in c and c.get("rewrites", 0) < 2][:limit]
+        for old in todo:
             card = build_card(_paper_from_card(old, profile), profile, date.fromisoformat(old["date"]), existing)
-            if card.get("deep"):
-                card["published"] = old.get("published") or card["published"]
-                updated.append(card)
-                log(f"rewrote abstract-only card: {old['title'][:70]}")
+            card["published"] = old.get("published") or card["published"]
+            card["rewrites"] = old.get("rewrites", 0) + 1
+            updated.append(card)
+            log(f"rewrote card with quote checking ({'ok' if 'grounding' in card else 'abstract shown'}): {old['title'][:60]}")
             time.sleep(6)
     done = {c["id"] for c in updated}
     for old in recent:
@@ -465,8 +504,21 @@ def main(argv: list[str] | None = None) -> int:
 
     save_json(cache_path, cache)
     new_cards = []
+    ranked = sorted(cands, key=lambda c: -c.get("final", c["prescore"]))
+    tried = {c["id"] for c in picks}
     for c in picks:
-        new_cards.append(build_card(c, profile, today, existing + new_cards))
+        full = get_fulltext(c) if llm.available() else None
+        if full is not None and not full["text"]:
+            # Cards are written only from full text when possible: swap in the next-best paper in
+            # the same lane that has a readable full text (up to 3 tries).
+            for alt in [x for x in ranked if x["lane"] == c["lane"] and x["id"] not in tried][:3]:
+                tried.add(alt["id"])
+                alt_full = get_fulltext(alt)
+                if alt_full["text"]:
+                    log(f"  no full text for '{c['title'][:50]}', using '{alt['title'][:50]}' instead")
+                    c, full = alt, alt_full
+                    break
+        new_cards.append(build_card(c, profile, today, existing + new_cards, full))
         if llm.available():
             time.sleep(6)  # stay well inside free-tier requests-per-minute limits
     write_cards(new_cards)

@@ -67,6 +67,35 @@ ARXIV = b"""<?xml version="1.0" encoding="UTF-8"?>
 </feed>"""
 
 
+PAPER_TEXT = """## Introduction
+Collective spin ensembles coupled to a microwave cavity can be squeezed by cavity-mediated interactions.
+Previous approaches were limited by inhomogeneous broadening of the spin ensemble.
+## Methods
+We use a Holstein-Primakoff approximation to map the collective spin onto a bosonic mode.
+## Results
+We observe 3.2 dB of spin squeezing below the standard quantum limit in our experiment.
+"""
+
+GOOD_CARD = {
+    "hook": "A hook", "teaser": "t",
+    "hook_quotes": ["We observe 3.2 dB of spin squeezing below the standard quantum limit"],
+    "story": [
+        {"text": "Spin ensembles in a cavity can be squeezed.", "quotes": ["can be squeezed by cavity-mediated interactions"]},
+        {"text": "They reach 3.2 dB of squeezing.", "quotes": ["We observe 3.2 dB of spin squeezing"]},
+        {"text": "Invented paragraph.", "quotes": ["this sentence is not in the paper at all"]},
+    ],
+    "emoji": "🧲",
+    "deep": {
+        "problem": {"text": "Squeezing a spin ensemble.", "quotes": ["Collective spin ensembles coupled to a microwave cavity"]},
+        "results": {"text": "3.2 dB of squeezing.", "quotes": ["observe 3.2 dB of spin squeezing below"]},
+        "methods": [{"name": "Holstein-Primakoff", "what": "maps spins to a boson", "quotes": ["map the collective spin onto a bosonic mode"]}],
+    },
+    "patterns": [], "tags": ["x"],
+    "quiz": {"question": "q", "options": ["a", "b", "c"], "answer": 2, "explanation": "e"},
+    "verdict": {"read_full": "yes", "reason": "r"},
+}
+
+
 def test_parse_rss2_extracts_fields():
     papers = sources.parse_feed(RSS2, {"name": "Physics Magazine", "quality": 1.0, "editorial": "pick"})
     assert len(papers) == 2
@@ -192,7 +221,7 @@ def test_end_to_end_with_fake_llm(sandbox, monkeypatch):
     monkeypatch.setenv("LLM_PROVIDER", "gemini")
     monkeypatch.setenv("GEMINI_API_KEY", "test")
     monkeypatch.setattr(run, "arxiv_fulltext", lambda i: {
-        "text": "full paper text",
+        "text": PAPER_TEXT,
         "figures": [{"src": "https://arxiv.org/html/x/x1.png", "caption": "Fidelity versus time"},
                     {"src": "https://arxiv.org/html/x/x2.png", "caption": "Experimental setup"}],
         "basis": "full text"})
@@ -207,13 +236,7 @@ def test_end_to_end_with_fake_llm(sandbox, monkeypatch):
         if system == run.prompts.RERANK_SYSTEM:
             ids = [json.loads(line)["id"] for line in prompt.split("Candidates:\n")[1].split("\n\nReturn:")[0].splitlines()]
             return {"ratings": [{"id": i, "relevance": 8, "substance": 7, "story": 6, "lane": "field", "reason": "ok"} for i in ids]}
-        return {
-            "hook": "A hook", "teaser": "t", "story": "s", "emoji": "🧲",
-            "deep": {"problem": "p", "methods": [{"name": "m"}]},
-            "patterns": [{"problem": "P", "method": "M"}, {"bad": 1}],
-            "tags": ["x"], "quiz": {"question": "q", "options": ["a", "b", "c"], "answer": 2, "explanation": "e"},
-            "verdict": {"read_full": "yes", "reason": "r"}, "best_figure": 0,
-        }
+        return dict(GOOD_CARD, patterns=[{"problem": "P", "method": "M"}, {"bad": 1}])
 
     monkeypatch.setattr(run.llm, "complete_json", fake_llm)
     assert run.main(["--date", "2025-01-06"]) == 0
@@ -221,6 +244,8 @@ def test_end_to_end_with_fake_llm(sandbox, monkeypatch):
     assert len(cards) == 3
     c = cards[0]
     assert c["hook"] == "A hook" and c["basis"] == "full text"
+    assert c["grounding"]["quotes_verified"] == c["grounding"]["quotes_total"] - 1  # the invented paragraph
+    assert len(c["story"]) == 2 and c["deep"]["results"]["quotes"]
     assert c["image"] == "https://arxiv.org/html/x/x2.png"
     assert c["paper_kind"] == "experiment" and c["figure_checked"]
     assert c["published"] == "2025-01"
@@ -269,13 +294,18 @@ def test_abstract_only_cards_are_rewritten_later(sandbox, monkeypatch):
 
     monkeypatch.setenv("LLM_PROVIDER", "gemini")
     monkeypatch.setenv("GEMINI_API_KEY", "k")
-    monkeypatch.setattr(run, "arxiv_fulltext", lambda i: {"text": "", "figures": [], "basis": ""})
-    monkeypatch.setattr(run.llm, "complete_json", lambda *a, **k: {
-        "hook": "Fixed", "story": "s", "deep": {"problem": "p"}, "patterns": [], "ratings": [], "figure": -1})
+    monkeypatch.setattr(run, "arxiv_fulltext", lambda i: {"text": PAPER_TEXT, "figures": [], "basis": "full text"})
+    monkeypatch.setattr(run, "find_arxiv_via_openalex", lambda d: "")
+    monkeypatch.setattr(run.llm, "complete_json", lambda *a, **k: dict(GOOD_CARD, ratings=[], figure=-1))
     run.main(["--date", "2025-01-06"])
     cards = read_cards(sandbox)
     assert len(cards) == 3
-    assert all(c["hook"] == "Fixed" and c["deep"] and c["date"] == "2025-01-06" for c in cards)
+    assert all(c["date"] == "2025-01-06" and c["rewrites"] == 1 for c in cards)
+    with_text = [c for c in cards if c["arxiv_id"]]
+    assert len(with_text) == 2 and all(c["hook"] == "A hook" and c["deep"] for c in with_text)
+    # the PRL paper has no arXiv version: its quotes can't match the abstract, so the abstract is shown
+    prl = next(c for c in cards if not c["arxiv_id"])
+    assert prl["story_is_abstract"] and prl["deep"] is None
 
 
 def test_protocol_relative_image_gets_https():
@@ -360,3 +390,61 @@ def test_taste_notes_rewritten_weekly_from_bounded_window(tmp_path, monkeypatch)
     seen.clear()
     t2 = taste.update(cards, profile, fb, t, date(2026, 6, 3))  # within a week: no rewrite
     assert not seen and t2["notes"] == t["notes"]
+
+
+def test_grounding_drops_unsupported_parts_and_unknown_numbers():
+    import grounding
+    out = {
+        "hook": "Squeezing reaches 9.9 dB", "hook_quotes": ["We observe 3.2 dB of spin squeezing"],
+        "story": [{"text": "They reach 3.2 dB. Some say 45 dB is possible.", "quotes": ["We observe 3.2 dB of spin squeezing"]},
+                  {"text": "Made up.", "quotes": ["the authors used a quantum computer"]}],
+        "deep": {"problem": {"text": "p", "quotes": []},
+                 "results": {"text": "About 3.20 dB, roughly 3 dB.", "quotes": ["3.2 dB of spin squeezing below the standard"]},
+                 "claims": [{"claim": "c", "quote": "spin squeezing below the standard quantum limit"},
+                            {"claim": "fake", "quote": "we prove the Riemann hypothesis in passing"}],
+                 "methods": [{"name": "HP", "quotes": ["Holstein-Primakoff approximation to map the collective spin"]},
+                             {"name": "Invented", "quotes": ["we use density matrix renormalization group"]}],
+                 "background": "General context.", "why_you": "opinion"},
+    }
+    card, rep = grounding.verify_card(out, PAPER_TEXT, "Title")
+    assert card["hook"] == "Title"                     # 9.9 dB is not in the paper -> safe fallback
+    assert [p["text"] for p in card["story"]] == ["They reach 3.2 dB."]
+    assert "problem" not in card["deep"]               # no quotes
+    assert card["deep"]["results"]["text"].startswith("About 3.20 dB")  # rounding/format allowed
+    assert [c["claim"] for c in card["deep"]["claims"]] == ["c"]
+    assert [m["name"] for m in card["deep"]["methods"]] == ["HP"]
+    assert card["deep"]["background"] == "General context."
+    assert rep.numbers_removed == 2 and not grounding.passes(card)
+
+
+def test_quote_matching_tolerates_formatting_but_not_edits():
+    import grounding
+    idx = grounding.PaperIndex("We use a Holstein–Primakoff\napproximation to map the collective spin onto a bosonic mode.")
+    assert idx.has_quote("We use a Holstein-Primakoff approximation to map the collective spin")
+    assert not idx.has_quote("We use a Schwinger boson approximation to map the collective spin")
+    assert not idx.has_quote("bosonic mode")  # too short to count as evidence
+
+
+def test_card_retries_once_then_falls_back_to_abstract(sandbox, monkeypatch):
+    monkeypatch.setenv("LLM_PROVIDER", "gemini")
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    monkeypatch.setattr(run, "arxiv_fulltext", lambda i: {"text": PAPER_TEXT, "figures": [], "basis": "full text"})
+    prompts_seen = []
+
+    def bad_llm(system, prompt, **kw):
+        if system == run.prompts.CARD_SYSTEM:
+            prompts_seen.append(prompt)
+        return {"hook": "h", "hook_quotes": [], "story": [{"text": "x", "quotes": ["not in the paper at all, no"]}], "deep": {}, "ratings": []}
+
+    monkeypatch.setattr(run.llm, "complete_json", bad_llm)
+    paper = sources.parse_arxiv(ARXIV, {"name": "arXiv", "quality": 0.2})[0]
+    paper["lane"] = "research"
+    card = run.build_card(paper, run.load_profile(), date(2025, 1, 6), [], {"text": PAPER_TEXT, "figures": [], "arxiv_id": "x"})
+    assert len(prompts_seen) == 2 and "do NOT appear in the paper" in prompts_seen[1]
+    assert card["story_is_abstract"] and card["story"] == paper["abstract"] and card["deep"] is None
+
+
+def test_preprint_status_from_arxiv_metadata():
+    ax = sources.parse_arxiv(ARXIV, {"name": "arXiv", "quality": 0.2})
+    assert ax[0]["status"] == "peer-reviewed"  # has a journal DOI
+    assert ax[1]["status"] == "preprint"

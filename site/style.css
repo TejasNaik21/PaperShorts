@@ -239,3 +239,19 @@ button.chip:hover { color: var(--text); border-color: var(--accent); }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* ---------- sourcing ---------- */
+.label { font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .8px; color: var(--faint);
+  border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; margin-left: 4px; vertical-align: middle; white-space: nowrap; }
+p.label { display: inline-block; margin: 0 0 8px; }
+.sourced { color: var(--good); }
+.sourced-note { margin: 10px 0 0; }
+details.src { margin: -6px 0 12px; font-size: 13px; }
+.sec details.src { margin: 8px 0 0; }
+details.src summary { cursor: pointer; color: var(--faint); list-style: none; display: inline-block; }
+details.src summary::-webkit-details-marker { display: none; }
+details.src summary:hover { color: var(--accent); }
+details.src blockquote { margin: 6px 0; padding: 6px 10px; border-left: 3px solid var(--good); background: rgba(95, 211, 155, .06);
+  color: #c9d1de; font-style: italic; line-height: 1.5; border-radius: 0 8px 8px 0; }
+.sec.bg { padding: 12px 14px; border-radius: 14px; border: 1px dashed var(--line); }
+.sec.bg p { color: var(--muted); }

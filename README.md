@@ -18,6 +18,24 @@ limitations, why it matters to me, jargon and where to start reading.
 - Keyboard: ↑/↓ or j/k, Enter, r, s, Esc.
 - Reading state is stored in the browser and, with sync on, in `feedback/`. Export/Import is on the **You** tab.
 
+## No made-up content
+
+Papers are **selected** from titles and abstracts, but cards are **written** only from the paper:
+
+- The model must attach exact quotes from the paper to every factual part (story paragraphs,
+  problem, why it was hard, key idea, methods, results, claims, assumptions, limitations).
+- `pipeline/grounding.py` checks every quote against the paper text with plain string matching
+  (no LLM). Parts whose quotes aren't found are deleted. Sentences with numbers that don't appear
+  in the paper are deleted (rounding is allowed).
+- If too little survives, the model gets one retry and is told which quotes failed. If that also
+  fails, the card shows the abstract verbatim.
+- Cards are written from the full text: if a pick has no readable full text (arXiv HTML, found
+  directly, via OpenAlex or by title), the next-best paper in the same lane is used. Abstract-only
+  cards get a story but no deep dive.
+- In the app, tap ❝ under any part to see its source sentences. Parts that are not from the paper
+  are labelled: *background*, *opinion*, *explanation*, *general pattern*, *general definitions*.
+- Every card shows **Preprint** or **Peer-reviewed**.
+
 ## Cover images
 
 - Experimental papers: the figure showing the setup, apparatus or a schematic of it.

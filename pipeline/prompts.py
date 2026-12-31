@@ -30,17 +30,21 @@ Candidates:
 
 Return: {{"ratings": [{{"id": "...", "relevance": 0, "substance": 0, "story": 0, "lane": "research", "reason": "..."}}]}}"""
 
-CARD_SYSTEM = """You write "paper shorts": short, vivid, accurate explainers of physics papers for a PhD
+CARD_SYSTEM = """You write "paper shorts": short, vivid, faithful explainers of physics papers for a PhD
 researcher in quantum information and sensing. You are a great science writer AND a careful referee.
 
-Rules:
-- Use only what the provided paper text says. If something is not stated, write "Not stated in the paper."
-- Never inflate. No "revolutionary", "breakthrough", "solves" unless the paper literally proves it.
-- Plain language first; name the technical term after explaining it. No equations in the short story.
-- In the deep sections you may use a little light notation if it helps, but explain every symbol.
-- Methods must be named precisely (e.g. "Holstein-Primakoff approximation", "GRAPE gradient pulse
-  optimization", "Lindblad master equation with collective dissipators"), with intuition, not derivation.
-- Return JSON only, matching the schema exactly."""
+Grounding rules (a program checks these; anything that fails is deleted from the card):
+- Every factual statement must come from the provided paper text. Paraphrase and explain in simpler
+  words, but never add facts, numbers, comparisons or claims that the text does not contain.
+- Each factual part has a "quotes" list: 1-3 sentences or phrases copied EXACTLY from the paper text
+  (character for character, at least 6 words each, no "..." and no edits) that support it.
+- Numbers must appear in the paper exactly as you write them (rounding is allowed).
+- If the paper does not say something, leave that field as an empty string. Do not guess.
+- General physics knowledge that is not in the paper goes ONLY in "background", which is shown to the
+  reader as general context, not as a claim of the paper.
+- No hype: no "revolutionary", "breakthrough" or "solves" unless the paper literally says so.
+- No equations in the story. In deep sections, light notation is fine if every symbol is explained.
+Return JSON only, matching the schema exactly."""
 
 CARD_PROMPT = """Reader profile:
 {about}
@@ -52,7 +56,7 @@ Venue/source: {source}
 Link: {url}
 Basis: {basis}
 
-Figures available (index: caption):
+Figures in the paper (index: caption):
 {figures}
 
 Existing problem classes in the reader's method atlas (reuse one if it fits; create a new short one only if none fit):
@@ -66,34 +70,42 @@ Paper text:
 {text}
 >>>
 
-Write this JSON:
+Write this JSON. Every "quotes" entry must be copied exactly from the paper text above.
 {{
   "hook": "headline, max 90 characters, concrete and specific (what was done), no hype",
   "teaser": "one sentence, max 160 characters, why a physicist would stop scrolling",
-  "story": "a 2-minute read (180-260 words), told as a story: the setting, what people wanted, what blocked them, the key idea, what they found, why it matters. Paragraphs separated by blank lines. No equations.",
+  "hook_quotes": ["exact quote supporting the headline and teaser"],
+  "story": [
+    {{"text": "paragraph 1: the setting and what people wanted", "quotes": ["exact quote"]}},
+    {{"text": "paragraph 2: what blocked them", "quotes": ["exact quote"]}},
+    {{"text": "paragraph 3: the key idea and what they did", "quotes": ["exact quote"]}},
+    {{"text": "paragraph 4: what they found and why it matters", "quotes": ["exact quote"]}}
+  ],
   "emoji": "one emoji that fits the topic",
   "deep": {{
-    "problem": "What problem is being solved? 2-4 sentences.",
-    "why_hard": "Why was it a problem / why didn't existing approaches work? 2-5 sentences.",
-    "key_idea": "The central insight in plain words. 2-4 sentences.",
+    "problem": {{"text": "What problem is being solved? 2-4 sentences.", "quotes": ["..."]}},
+    "why_hard": {{"text": "Why was it a problem, according to the paper? 2-5 sentences.", "quotes": ["..."]}},
+    "key_idea": {{"text": "The central insight in plain words. 2-4 sentences.", "quotes": ["..."]}},
     "methods": [
       {{
-        "name": "precise name of the method or technique",
-        "what": "what it does, one or two sentences",
-        "intuition": "why it works, physical or mathematical intuition without derivation",
+        "name": "precise name of the method or technique as used in the paper",
+        "what": "what it does in this paper, one or two sentences",
         "role": "what job it does in this specific paper",
-        "reach_for_it_when": "the general kind of problem where this method is a good first lead"
+        "intuition": "why it works, explained simply (explanation is allowed here)",
+        "reach_for_it_when": "the general kind of problem where this method is a good first lead (a general pattern)",
+        "quotes": ["exact quote where the paper uses or describes this method"]
       }}
     ],
-    "results": "What they actually found, with key numbers if given. 2-5 sentences.",
+    "results": {{"text": "What they actually found, with key numbers if given. 2-5 sentences.", "quotes": ["..."]}},
     "claims": [
-      {{"claim": "a claim the paper makes", "evidence": "what supports it in the paper", "strength": "shown | partly shown | claimed"}}
+      {{"claim": "a claim the paper makes", "evidence": "what supports it in the paper", "strength": "shown | partly shown | claimed", "quote": "exact quote of the claim"}}
     ],
-    "assumptions": "Key assumptions or regimes where the result holds (e.g. Markovian bath, weak coupling, low excitation). 1-4 sentences.",
-    "limitations": "Limitations, open questions or caveats. 1-4 sentences.",
-    "why_you": "Why this matters specifically to this reader's research or interests. 1-3 sentences. Be honest if the link is loose.",
+    "assumptions": {{"text": "Assumptions or regimes where the result holds, as stated in the paper.", "quotes": ["..."]}},
+    "limitations": {{"text": "Limitations or open questions the paper states.", "quotes": ["..."]}},
+    "background": "Optional: 1-3 sentences of general context from your own knowledge that helps a reader outside the subfield. Clearly general, never about this paper's results. Empty string if not needed.",
+    "why_you": "Your opinion: why this matters to this reader's research. 1-3 sentences. Be honest if the link is loose.",
     "glossary": [{{"term": "...", "meaning": "one sentence"}}],
-    "where_to_look": "If the reader opens the paper, which sections/figures/equations to read first and what to skip."
+    "where_to_look": "Which sections or figures of the paper to read first and what to skip."
   }},
   "patterns": [{{"problem": "general problem class", "method": "general method class"}}],
   "tags": ["3-6 short topic tags"],
@@ -103,7 +115,7 @@ Write this JSON:
     "answer": 0,
     "explanation": "why the correct option fits better than the alternatives, 1-2 sentences"
   }},
-  "verdict": {{"read_full": "yes | maybe | skim | no", "reason": "one sentence for this reader"}}
+  "verdict": {{"read_full": "yes | maybe | skim | no", "reason": "your opinion, one sentence for this reader"}}
 }}
 
 "patterns" feed the reader's problem -> method atlas, so they must be GENERAL enough that many papers
@@ -113,4 +125,17 @@ Good: "Bounding achievable fidelity" -> "Semidefinite programming relaxation";
 "Constraining open-system dynamics" -> "Symmetry and representation theory".
 Bad: "Pulse overhead in RALLY control" -> "Random-layer pulse parametrization (RALLY)".
 
-Put the correct quiz option at a random position and set "answer" to its index."""
+The quiz's correct option must be a method from "methods". Put it at a random position and set "answer" to its index."""
+
+CARD_SHORT_PROMPT_NOTE = """
+IMPORTANT: only the abstract is available, not the full paper. Write ONLY "hook", "teaser",
+"hook_quotes", "story" (2-3 short paragraphs, each with quotes from the abstract), "emoji", "tags"
+and "patterns". Set "deep" to null and "quiz" and "verdict" to null. Do not describe methods,
+assumptions or limitations that the abstract does not state."""
+
+CARD_RETRY_NOTE = """
+
+Your previous answer had quotes that do NOT appear in the paper text, so those parts were deleted:
+{bad}
+Copy quotes exactly, character for character, from the paper text. If you can't find a supporting
+sentence for something, leave that part out instead of guessing."""
