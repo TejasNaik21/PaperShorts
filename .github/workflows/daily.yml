@@ -1,0 +1,56 @@
+name: Daily cards
+
+on:
+  schedule:
+    - cron: "30 6 * * *"   # 06:30 UTC, after arXiv's daily announcement
+  workflow_dispatch: {}
+  push:
+    branches: [main]
+    paths: ["site/**"]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: daily-cards
+  cancel-in-progress: false
+
+jobs:
+  cards:
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Generate today's cards
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+        run: python pipeline/run.py
+      - name: Commit new cards
+        run: |
+          git config user.name "papershorts-bot"
+          git config user.email "papershorts-bot@users.noreply.github.com"
+          git add site/data state
+          git diff --cached --quiet || git commit -m "cards: $(date -u +%F)"
+          git push
+
+  deploy:
+    needs: [cards]
+    if: always() && (needs.cards.result == 'success' || needs.cards.result == 'skipped')
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - uses: actions/deploy-pages@v4
