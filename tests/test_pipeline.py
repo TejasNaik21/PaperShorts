@@ -265,3 +265,8 @@ def test_abstract_only_cards_are_rewritten_later(sandbox, monkeypatch):
     cards = read_cards(sandbox)
     assert len(cards) == 3
     assert all(c["hook"] == "Fixed" and c["deep"] and c["date"] == "2025-01-06" for c in cards)
+
+
+def test_protocol_relative_image_gets_https():
+    p = sources.make_paper(title="t", image="//cdn.journals.aps.org/x.png")
+    assert p["image"] == "https://cdn.journals.aps.org/x.png"

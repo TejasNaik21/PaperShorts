@@ -91,7 +91,7 @@ Write this JSON:
     "glossary": [{{"term": "...", "meaning": "one sentence"}}],
     "where_to_look": "If the reader opens the paper, which sections/figures/equations to read first and what to skip."
   }},
-  "patterns": [{{"problem": "problem class", "method": "method class"}}],
+  "patterns": [{{"problem": "general problem class", "method": "general method class"}}],
   "tags": ["3-6 short topic tags"],
   "quiz": {{
     "question": "Describe the problem the paper faces (without naming the solution) and ask which approach the authors used.",
@@ -102,6 +102,13 @@ Write this JSON:
   "verdict": {{"read_full": "yes | maybe | skim | no", "reason": "one sentence for this reader"}},
   "best_figure": 0
 }}
+
+"patterns" feed the reader's problem -> method atlas, so they must be GENERAL enough that many papers
+across physics could share them. Give 1-3 patterns, each 2-6 words, with no paper-specific names or acronyms.
+Good: "Bounding achievable fidelity" -> "Semidefinite programming relaxation";
+"Simulating noisy quantum networks" -> "Compact state parameterization";
+"Constraining open-system dynamics" -> "Symmetry and representation theory".
+Bad: "Pulse overhead in RALLY control" -> "Random-layer pulse parametrization (RALLY)".
 
 Put the correct quiz option at a random position and set "answer" to its index.
 "best_figure" is the index of the figure that best explains the idea (prefer schematics over data plots), or -1 if none."""

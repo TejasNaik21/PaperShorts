@@ -20,7 +20,7 @@
   "pdf": "",
   "arxiv_id": "",
   "doi": "10.1103/wc67-wdlm",
-  "image": "//cdn.journals.aps.org/journals/PRXQUANTUM/key_images/10.1103/wc67-wdlm.png",
+  "image": "https://cdn.journals.aps.org/journals/PRXQUANTUM/key_images/10.1103/wc67-wdlm.png",
   "image_caption": "",
   "abstract": "Author(s): Marco Dall’Ara, Martin Koppenhöfer, Florentin Reiter, Thomas Wellens, Simone Montangero, and Walter Hahn By building control pulses from layers of random pulses where each layer is tuned by a single parameter, the RALLY control method can approach fundamental limits on the minimum number of parameters required for optimal quantum control. [PRX Quantum 7, 043060] Published Tue Dec 29, 2026",
   "basis": "abstract only",

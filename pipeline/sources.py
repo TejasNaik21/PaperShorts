@@ -113,6 +113,8 @@ def make_paper(**kw) -> dict:
         "arxiv_id": "",
     }
     paper.update(kw)
+    if paper["image"].startswith("//"):  # APS feeds use protocol-relative image URLs
+        paper["image"] = "https:" + paper["image"]
     paper["title"] = strip_html(paper["title"])
     paper["abstract"] = strip_html(paper["abstract"])
     if paper["doi"]:

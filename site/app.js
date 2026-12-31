@@ -41,7 +41,7 @@
   const addDays = (iso, n) => { const d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() + n); return localDate(d); };
   const dayDiff = (a, b) => Math.round((new Date(a + "T12:00:00") - new Date(b + "T12:00:00")) / 86400000);
   const isRead = (id) => Boolean(store.read[id]);
-  const safeUrl = (u) => (/^https?:\/\//i.test(u || "") ? u : "");
+  const safeUrl = (u) => { u = u || ""; if (u.startsWith("//")) u = "https:" + u; return /^https?:\/\//i.test(u) ? u : ""; };
   function hash(str) { let h = 2166136261; for (const ch of str) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
   function dayLabel(iso) {
     const diff = dayDiff(latestDate, iso);
