@@ -44,7 +44,7 @@ cd site && python -m http.server 8000   # open http://localhost:8000
 **Automatic (GitHub)**
 1. Push this folder as a GitHub repo.
 2. Settings → Secrets and variables → Actions → add secret `GEMINI_API_KEY`.
-   Optional variable `GEMINI_MODEL` (default `gemini-2.5-flash`).
+   Optional variable `GEMINI_MODEL` (default `gemini-flash-latest`; if a model name stops working, the pipeline picks an available Flash model).
 3. Settings → Pages → Source: **GitHub Actions**.
 4. Actions → *Daily cards* → *Run workflow* once. It then runs every day at 06:30 UTC.
 

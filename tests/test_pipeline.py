@@ -218,3 +218,50 @@ def test_end_to_end_with_fake_llm(sandbox, monkeypatch):
     assert calls.count(run.prompts.RERANK_SYSTEM) == 1
     # ratings are cached so the next run doesn't re-rate the same papers
     assert json.loads((sandbox / "state" / "ratings.json").read_text())
+
+
+def test_empty_model_env_uses_default(monkeypatch):
+    # GitHub Actions passes an unset repository variable as "", which broke the first live run.
+    monkeypatch.setenv("LLM_PROVIDER", "gemini")
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    monkeypatch.setenv("GEMINI_MODEL", "")
+    monkeypatch.setattr(llm, "_resolved_gemini_model", None)
+    assert llm.model_name() == llm.DEFAULT_GEMINI_MODEL
+
+
+def test_gemini_404_switches_to_available_model(monkeypatch):
+    import io
+    import urllib.error
+    monkeypatch.setenv("LLM_PROVIDER", "gemini")
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    monkeypatch.setenv("GEMINI_MODEL", "retired-model")
+    monkeypatch.setattr(llm, "_resolved_gemini_model", None)
+    monkeypatch.setattr(llm, "_pick_available_gemini_model", lambda: "gemini-9-flash")
+    used = []
+
+    def fake_call(system, prompt, temperature):
+        used.append(llm.model_name())
+        if llm.model_name() == "retired-model":
+            raise urllib.error.HTTPError("u", 404, "nf", {}, io.BytesIO(b""))
+        return '{"ok": true}'
+
+    monkeypatch.setattr(llm, "_call_gemini", fake_call)
+    assert llm.complete_json("s", "p") == {"ok": True}
+    assert used == ["retired-model", "gemini-9-flash"]
+
+
+def test_abstract_only_cards_are_rewritten_later(sandbox, monkeypatch):
+    for k in ("GEMINI_API_KEY", "OPENAI_API_KEY", "LLM_PROVIDER"):
+        monkeypatch.delenv(k, raising=False)
+    run.main(["--date", "2025-01-06"])
+    assert all(c["deep"] is None for c in read_cards(sandbox))
+
+    monkeypatch.setenv("LLM_PROVIDER", "gemini")
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    monkeypatch.setattr(run, "arxiv_fulltext", lambda i: {"text": "", "figures": [], "basis": ""})
+    monkeypatch.setattr(run.llm, "complete_json", lambda *a, **k: {
+        "hook": "Fixed", "story": "s", "deep": {"problem": "p"}, "patterns": [], "ratings": []})
+    run.main(["--date", "2025-01-06"])
+    cards = read_cards(sandbox)
+    assert len(cards) == 3
+    assert all(c["hook"] == "Fixed" and c["deep"] and c["date"] == "2025-01-06" for c in cards)

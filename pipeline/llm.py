@@ -42,12 +42,44 @@ def available() -> bool:
     return provider() in ("gemini", "openai")
 
 
+DEFAULT_GEMINI_MODEL = "gemini-flash-latest"  # alias that Google keeps pointed at the current Flash model
+_resolved_gemini_model: str | None = None
+
+
+def _env(name: str, default: str) -> str:
+    # GitHub Actions passes unset variables as empty strings, so treat "" as unset.
+    return (os.environ.get(name) or "").strip() or default
+
+
 def model_name() -> str:
     if provider() == "gemini":
-        return os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
+        return _resolved_gemini_model or _env("GEMINI_MODEL", DEFAULT_GEMINI_MODEL)
     if provider() == "openai":
-        return os.environ.get("OPENAI_MODEL", "llama-3.3-70b-versatile")
+        return _env("OPENAI_MODEL", "llama-3.3-70b-versatile")
     return "none"
+
+
+def _pick_available_gemini_model() -> str | None:
+    """Ask the API which models this key can use and pick a Flash model. Used when the configured one 404s."""
+    req = urllib.request.Request(
+        "https://generativelanguage.googleapis.com/v1beta/models?pageSize=200",
+        headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            models = json.loads(resp.read()).get("models", [])
+    except Exception:
+        return None
+    names = [
+        m["name"].split("/", 1)[-1] for m in models
+        if "generateContent" in m.get("supportedGenerationMethods", [])
+    ]
+    for prefer in ("flash-latest", "flash"):
+        cands = sorted((n for n in names if prefer in n and "lite" not in n and "image" not in n
+                        and "tts" not in n and "live" not in n), reverse=True)
+        if cands:
+            return cands[0]
+    return None
 
 
 def _post(url: str, body: dict, headers: dict, timeout: int = 180) -> dict:
@@ -74,7 +106,7 @@ def _call_gemini(system: str, prompt: str, temperature: float) -> str:
 
 def _call_openai(system: str, prompt: str, temperature: float) -> str:
     key = os.environ["OPENAI_API_KEY"]
-    base = os.environ.get("OPENAI_BASE_URL", "https://api.groq.com/openai/v1").rstrip("/")
+    base = _env("OPENAI_BASE_URL", "https://api.groq.com/openai/v1").rstrip("/")
     body = {
         "model": model_name(),
         "temperature": temperature,
@@ -112,8 +144,15 @@ def complete_json(system: str, prompt: str, temperature: float = 0.4, retries: i
         try:
             return parse_json(call(system, prompt, temperature))
         except urllib.error.HTTPError as err:
+            global _resolved_gemini_model
             last = err
             detail = err.read()[:300].decode(errors="replace") if hasattr(err, "read") else ""
+            if err.code == 404 and p == "gemini" and _resolved_gemini_model is None:
+                fallback = _pick_available_gemini_model()
+                if fallback and fallback != model_name():
+                    print(f"model {model_name()!r} not found; switching to {fallback!r}", flush=True)
+                    _resolved_gemini_model = fallback
+                    continue
             if err.code in (429, 500, 502, 503, 504) and attempt < retries:
                 time.sleep(delay)
                 delay *= 2
