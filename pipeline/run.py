@@ -27,6 +27,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 
 import llm  # noqa: E402
+import follow as follow_mod  # noqa: E402
 import grounding  # noqa: E402
 import prompts  # noqa: E402
 import taste as taste_mod  # noqa: E402
@@ -39,6 +40,8 @@ DATA = ROOT / "site" / "data"
 STATE = ROOT / "state"
 FEEDBACK = ROOT / "feedback"
 RERANK_POOL = 24
+REQUESTED_LANE = ("requested", "You asked for this")
+PEOPLE_BONUS = 4.0
 
 
 def log(msg: str) -> None:
@@ -110,6 +113,8 @@ def is_excluded(paper: dict, profile: dict) -> bool:
 
 
 def is_recent(paper: dict, today: date, lookback_days: int) -> bool:
+    if paper.get("seed_cites"):
+        return True  # already limited to the citing-paper lookback window
     if not paper["published"]:
         return True  # some journal feeds omit dates; the used-id list prevents repeats
     try:
@@ -119,25 +124,36 @@ def is_recent(paper: dict, today: date, lookback_days: int) -> bool:
     return today - timedelta(days=lookback_days) <= published <= today + timedelta(days=1)
 
 
-def prescore(papers: list[dict], profile: dict, taste: dict | None = None) -> list[dict]:
+def prescore(papers: list[dict], profile: dict, taste: dict | None = None,
+             seed_terms: dict | None = None, people: set | None = None) -> list[dict]:
     settings = profile["settings"]
     out = []
     for p in papers:
         lanes = keyword_scores(p, profile)
         best_lane = max(lanes, key=lanes.get)
-        learned = taste_mod.bonus(p, taste or {})
-        if lanes[best_lane] + min(learned, 0) < settings.get("min_score", 3.0):
+        learned = taste_mod.bonus(p, taste or {}) + taste_mod.bonus(p, {"terms": seed_terms or {}})
+        learned = max(-taste_mod.MAX_BONUS, min(taste_mod.MAX_BONUS * 1.5, learned))
+        special = 0.0
+        if p.get("seed_cites"):
+            special += follow_mod.SEED_CITE_BONUS * p.get("seed_weight", 1.0)
+            best_lane = "research" if "research" in lanes else best_lane
+        if people and p["id"] in people:
+            special += PEOPLE_BONUS
+            p = dict(p, by_followed_person=True)
+        if lanes[best_lane] + min(learned, 0) + special < settings.get("min_score", 3.0):
             continue
         p = dict(p)
         p["lane_scores"] = lanes
         p["lane"] = best_lane
         p["taste_bonus"] = learned
-        p["prescore"] = lanes[best_lane] + settings.get("quality_weight", 2.0) * p["quality"] * 3 + learned
+        p["prescore"] = (lanes[best_lane] + settings.get("quality_weight", 2.0) * p["quality"] * 3
+                         + learned + special)
         out.append(p)
     return sorted(out, key=lambda p: -p["prescore"])
 
 
-def rerank(cands: list[dict], profile: dict, cache: dict, taste: dict | None = None) -> None:
+def rerank(cands: list[dict], profile: dict, cache: dict, taste: dict | None = None,
+           seeds: list[dict] | None = None) -> None:
     """Add LLM ratings in place. Uses a cache so the same paper is never rated twice."""
     todo = [c for c in cands if c["id"] not in cache]
     if todo and llm.available():
@@ -147,6 +163,8 @@ def rerank(cands: list[dict], profile: dict, cache: dict, taste: dict | None = N
                 json.dumps({
                     "id": c["id"], "title": c["title"], "source": c["source"],
                     "abstract": c["abstract"][:1100],
+                    **({"cites_reader_seed_papers": c["seed_cites"]} if c.get("seed_cites") else {}),
+                    **({"by_person_reader_follows": True} if c.get("by_followed_person") else {}),
                 }, ensure_ascii=False)
             )
         try:
@@ -154,6 +172,8 @@ def rerank(cands: list[dict], profile: dict, cache: dict, taste: dict | None = N
                 prompts.RERANK_SYSTEM,
                 prompts.RERANK_PROMPT.format(about=profile["settings"].get("about", ""),
                                              taste=taste_mod.notes_for_prompt(taste or {}),
+                                             seeds="\n".join(f"- {sd['title']} ({sd.get('year') or ''})" for sd in seeds or [])
+                                             or "(none yet)",
                                              candidates="\n".join(lines)),
                 temperature=0.2,
             )
@@ -234,7 +254,7 @@ def base_card(paper: dict, lane: str, profile: dict, today: date) -> dict:
         "paper_id": paper["id"],
         "date": today.isoformat(),
         "lane": lane,
-        "lane_label": profile["lanes"][lane].get("label", lane),
+        "lane_label": REQUESTED_LANE[1] if lane == REQUESTED_LANE[0] else profile["lanes"][lane].get("label", lane),
         "title": paper["title"],
         "authors": paper["authors"],
         "source": paper["source"],
@@ -253,6 +273,9 @@ def base_card(paper: dict, lane: str, profile: dict, today: date) -> dict:
         "model": "",
         "reason": (paper.get("rating") or {}).get("reason", ""),
         "taste_bonus": round(paper.get("taste_bonus", 0.0), 2),
+        "seed_cites": paper.get("seed_cites", []),
+        "by_followed_person": bool(paper.get("by_followed_person")),
+        **({"request_id": paper["request_id"]} if paper.get("request_id") else {}),
     }
 
 
@@ -401,7 +424,9 @@ def _paper_from_card(old: dict, profile: dict) -> dict:
         "editorial": old.get("editorial", ""), "image": feed_image,
         "doi": old.get("doi", ""), "arxiv_id": old.get("arxiv_id", ""), "published": "",
         "status": old.get("status") or _guess_status(old),
-        "lane": old["lane"] if old["lane"] in profile["lanes"] else next(iter(profile["lanes"])),
+        "lane": old["lane"] if old["lane"] in profile["lanes"] or old["lane"] == REQUESTED_LANE[0] else next(iter(profile["lanes"])),
+        "seed_cites": old.get("seed_cites", []), "by_followed_person": old.get("by_followed_person", False),
+        **({"request_id": old["request_id"]} if old.get("request_id") else {}),
     }
 
 
@@ -447,6 +472,33 @@ def refresh_taste(cards: list[dict], profile: dict, today: date) -> dict:
     return taste
 
 
+def refresh_follow(existing: list[dict], profile: dict, today: date) -> dict:
+    """Resolve new seeds, fetch followed people's recent papers and write requested cards.
+    Returns {"seeds": active seeds, "seed_terms": {...}, "people": set of paper ids}."""
+    follow = follow_mod.load_follow(FEEDBACK / "follow.json")
+    cache = follow_mod.resolve_seeds(follow["seeds"], load_json(STATE / "seeds.json", {}), log)
+    save_json(STATE / "seeds.json", cache)
+    seeds = follow_mod.active_seeds(follow, cache, today)
+    people_data = follow_mod.people_papers(follow, today, log) if follow["people"] else {"people": []}
+    save_json(DATA / "people.json", people_data)
+
+    new_cards = []
+    for req in follow_mod.pending_requests(follow, existing):
+        paper = follow_mod.request_paper(req)
+        if not paper:
+            log(f"card request not found: {req.get('title', req['openalex_id'])[:60]}")
+            continue
+        paper["lane"] = REQUESTED_LANE[0]
+        card = build_card(paper, profile, today, existing + new_cards)
+        new_cards.append(card)
+        log(f"wrote requested card: {paper['title'][:60]}")
+        time.sleep(6)
+    if new_cards:
+        write_cards(new_cards)
+    return {"seeds": seeds, "seed_terms": follow_mod.seed_terms(seeds),
+            "people": follow_mod.people_ids(people_data), "added": new_cards}
+
+
 # ---------- main ----------
 
 def main(argv: list[str] | None = None) -> int:
@@ -468,9 +520,16 @@ def main(argv: list[str] | None = None) -> int:
             write_cards(fixed)
             existing = load_all_cards()
         taste = refresh_taste(existing, profile, today)
+        try:
+            fol = refresh_follow(existing, profile, today)
+        except Exception as err:  # following is a bonus; never block the daily cards
+            log(f"follow stage failed: {err}")
+            fol = {"seeds": [], "seed_terms": {}, "people": set(), "added": []}
+        existing = existing + fol["added"]
     else:
         taste = load_json(DATA / "taste.json", {})
-    already_today = [c for c in existing if c["date"] == today.isoformat()]
+        fol = {"seeds": [], "seed_terms": {}, "people": set(), "added": []}
+    already_today = [c for c in existing if c["date"] == today.isoformat() and c["lane"] != REQUESTED_LANE[0]]
     if len(already_today) >= n and not args.force and not args.dry_run:
         log(f"{today} already has {len(already_today)} cards; nothing to do (use --force to add more)")
         return 0
@@ -486,6 +545,8 @@ def main(argv: list[str] | None = None) -> int:
             log(f"{src['name']}: FAILED ({err})")
         if src.get("kind") == "arxiv":
             time.sleep(3)  # arXiv asks for at most one request every 3 seconds
+    if fol["seeds"]:
+        papers.extend(follow_mod.citing_candidates(fol["seeds"], today, log))
     papers = dedupe(papers)
 
     used = {c["paper_id"] for c in existing}
@@ -494,7 +555,7 @@ def main(argv: list[str] | None = None) -> int:
         if p["id"] not in used and not is_excluded(p, profile)
         and is_recent(p, today, int(settings.get("lookback_days", 4)))
     ]
-    cands = prescore(papers, profile, taste)[:RERANK_POOL]
+    cands = prescore(papers, profile, taste, fol["seed_terms"], fol["people"])[:RERANK_POOL]
     log(f"{len(papers)} new papers, {len(cands)} candidates after keyword scoring")
     if not cands:
         return 0
@@ -503,7 +564,7 @@ def main(argv: list[str] | None = None) -> int:
     cache = load_json(cache_path, {})
     cutoff = (today - timedelta(days=21)).isoformat()
     cache = {k: v for k, v in cache.items() if v.get("rated", "9999") >= cutoff}
-    rerank(cands, profile, cache, taste)
+    rerank(cands, profile, cache, taste, fol["seeds"])
     picks = pick(cands, profile, n)
 
     for c in picks:

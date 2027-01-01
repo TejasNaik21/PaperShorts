@@ -6,6 +6,10 @@ You judge papers only from the title and abstract you are given. Return JSON onl
 RERANK_PROMPT = """Reader profile:
 {about}
 
+Papers the reader marked as highly relevant to their work ("seed papers"). Candidates that cite
+them or work on the same questions are usually very relevant:
+{seeds}
+
 What they have recently liked or disliked (learned from their reactions; a soft signal,
 the profile above stays primary, and keep some variety rather than only matching past likes):
 {taste}
@@ -24,6 +28,9 @@ For each candidate below, rate:
 - story (0-10): can the problem -> obstacle -> idea -> result be told clearly in 2 minutes?
 - lane: the best lane for it.
 - reason: one short sentence.
+
+Some candidates carry "cites_reader_seed_papers" or "by_person_reader_follows"; treat these as strong
+hints of relevance, but still judge substance honestly.
 
 Candidates:
 {candidates}
