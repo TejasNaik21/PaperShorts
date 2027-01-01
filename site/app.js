@@ -32,6 +32,7 @@
   let latestDate = "";
   let currentView = "feed";
   let taste = null;
+  let peopleData = null;
 
   // ---------- helpers ----------
   const $ = (sel, root = document) => root.querySelector(sel);
@@ -96,6 +97,7 @@
       } catch { list = []; }
     }
     try { taste = await getJSON("data/taste.json"); } catch { taste = null; }
+    try { peopleData = await getJSON("data/people.json"); } catch { peopleData = null; }
     cards = list.sort((a, b) => (b.date.localeCompare(a.date)) || (LANE_ORDER.indexOf(a.lane) - LANE_ORDER.indexOf(b.lane)));
     byId = new Map(cards.map((c) => [c.id, c]));
     const today = localDate();
@@ -165,6 +167,83 @@
   }
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && sync.timer) { clearTimeout(sync.timer); pushFeedback(); } });
 
+  // ---------- follow: seed papers, people, card requests ----------
+  // Stored in feedback/follow.json in the repo (one shared file, so phone and laptop agree).
+  const SEED_LIFE_DAYS = 180;
+  const MAX_PEOPLE = 5;
+  const follow = { data: { seeds: [], people: [], card_requests: [] }, sha: null, loaded: false, error: "", busy: false };
+  const ghHeaders = () => ({ Authorization: `Bearer ${localStorage.getItem(TOKEN_KEY)}`, Accept: "application/vnd.github+json" });
+  const followUrl = () => `https://api.github.com/repos/${repoSlug()}/contents/feedback/follow.json`;
+  const fromB64 = (b) => new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\n/g, "")), (ch) => ch.charCodeAt(0)));
+  function normFollow(d) { return { seeds: d.seeds || [], people: d.people || [], card_requests: d.card_requests || [] }; }
+  async function fetchFollow() {
+    const slug = repoSlug();
+    if (!slug) throw new Error("Can't tell which GitHub repo this site belongs to");
+    if (localStorage.getItem(TOKEN_KEY)) {
+      const r = await fetch(followUrl(), { headers: ghHeaders(), cache: "no-store" });
+      if (r.status === 404) return { data: normFollow({}), sha: null };
+      if (!r.ok) throw new Error(`GitHub said ${r.status}`);
+      const j = await r.json();
+      return { data: normFollow(JSON.parse(fromB64(j.content))), sha: j.sha };
+    }
+    const r = await fetch(`https://raw.githubusercontent.com/${slug}/main/feedback/follow.json`, { cache: "no-store" });
+    return { data: normFollow(r.ok ? await r.json() : {}), sha: null };
+  }
+  async function loadFollow() {
+    try { const f = await fetchFollow(); follow.data = f.data; follow.sha = f.sha; follow.error = ""; }
+    catch (err) { follow.error = String(err.message || err); }
+    follow.loaded = true;
+    if (currentView === "follow") renderFollow();
+  }
+  async function updateFollow(mutate, okMsg) {
+    if (!localStorage.getItem(TOKEN_KEY)) { toast("Connect GitHub on the You tab first"); return false; }
+    if (follow.busy) return false;
+    follow.busy = true;
+    try {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const cur = await fetchFollow();  // always apply the change to the latest version
+        const data = structuredClone(cur.data);
+        mutate(data);
+        const body = { message: "follow: update", content: b64(JSON.stringify(data, null, 1)), ...(cur.sha ? { sha: cur.sha } : {}) };
+        const r = await fetch(followUrl(), { method: "PUT", headers: ghHeaders(), body: JSON.stringify(body) });
+        if (r.ok) { follow.data = data; follow.sha = (await r.json()).content?.sha || null; if (okMsg) toast(okMsg); return true; }
+        if (r.status !== 409 && r.status !== 422) throw new Error(`GitHub said ${r.status}`);
+      }
+      throw new Error("the file changed while saving; try again");
+    } catch (err) { toast(`Couldn't save: ${err.message || err}`); return false; }
+    finally { follow.busy = false; if (currentView === "follow") renderFollow(); }
+  }
+  function parseIdentifier(text) {
+    text = (text || "").trim();
+    let m = /arxiv\.org\/(?:abs|pdf|html)\/(\d{4}\.\d{4,5}|[a-z-]+(?:\.[A-Z]{2})?\/\d{7})/i.exec(text) || /^(?:arxiv:)?\s*(\d{4}\.\d{4,5})(v\d+)?$/i.exec(text);
+    if (m) return "arxiv:" + m[1];
+    m = /10\.\d{4,9}\/[^\s"<>?#]+/.exec(text);
+    if (m) {
+      const doi = m[0].replace(/[.,;)]+$/, "");
+      const a = /^10\.48550\/arxiv\.(.+)$/i.exec(doi);
+      return a ? "arxiv:" + a[1] : "doi:" + doi.toLowerCase();
+    }
+    return "";
+  }
+  async function openalexWork(id) {
+    const doi = id.startsWith("arxiv:") ? "10.48550/arXiv." + id.slice(6) : id.slice(4);
+    const r = await fetch(`https://api.openalex.org/works/doi:${encodeURIComponent(doi).replace(/%2F/g, "/")}`);
+    return r.ok ? r.json() : null;
+  }
+  const seedWeight = (sd) => Math.max(0, 1 - dayDiff(localDate(), sd.added || localDate()) / SEED_LIFE_DAYS);
+  async function addSeed(id, title = "") {
+    if (!id) { toast("Paste an arXiv link or ID, or a DOI"); return; }
+    if (follow.data.seeds.some((sd) => sd.id === id)) { toast("Already a seed paper"); return; }
+    if (!title) { try { title = (await openalexWork(id))?.title || ""; } catch { /* the pipeline resolves it later */ } }
+    await updateFollow((d) => { d.seeds = d.seeds.filter((sd) => sd.id !== id); d.seeds.push({ id, title, added: localDate() }); },
+      title ? `🌱 Seed added: ${title.slice(0, 40)}…` : "🌱 Seed added; details appear after the next run");
+  }
+  function seedFromCard(c) {
+    if (c.arxiv_id) return "arxiv:" + c.arxiv_id;
+    if (c.doi) return "doi:" + c.doi.toLowerCase();
+    return "";
+  }
+
   // ---------- actions ----------
   function setRead(id, value) {
     if (value) {
@@ -233,6 +312,7 @@
     const out = [`<span class="badge lane-${esc(c.lane)}">${esc(c.lane_label || c.lane)}</span>`];
     if (inFeed && c.date < latestDate) out.push(`<span class="badge missed">Missed · ${esc(dayLabel(c.date))}</span>`);
     if (c.editorial) out.push(`<span class="badge editorial">★ ${esc(c.editorial)}</span>`);
+    if (c.lane === "requested") out.push(`<span class="badge lane-research">You asked for this</span>`);
     if (c.status === "preprint") out.push(`<span class="badge missed" title="Not peer-reviewed yet">Preprint</span>`);
     else if (c.status === "peer-reviewed") out.push(`<span class="badge editorial" title="Published in a peer-reviewed journal">Peer-reviewed</span>`);
     if (isRead(c.id)) out.push(`<span class="badge read">✓ Read</span>`);
@@ -259,6 +339,7 @@
       <button class="act done ${isRead(c.id) ? "on" : ""}" data-action="read" data-id="${esc(c.id)}" title="Mark read / unread (r)">
         ${isRead(c.id) ? "✓ Read" : "○ Unread"}</button>
       <button class="act ${store.saved[c.id] ? "on" : ""}" data-action="save" data-id="${esc(c.id)}" title="Save for weekend deep reading (s)">🔖</button>
+      <button class="act ${follow.data.seeds.some((sd) => sd.id === seedFromCard(c)) ? "on" : ""}" data-action="seed-card" data-id="${esc(c.id)}" title="More like this: make it a seed paper">🌱</button>
       <span class="react">${REACTIONS.map(([k, e, l]) => `<button class="act ${r === k ? "on" : ""}" data-action="react" data-id="${esc(c.id)}" data-key="${k}" title="${l}">${e}</button>`).join("")}</span>
       ${c.deep ? `<button class="act deeper" data-action="deep" data-id="${esc(c.id)}" title="Go deeper (Enter)">Go deeper →</button>`
                : `<a class="act deeper" href="${esc(safeUrl(c.url))}" target="_blank" rel="noopener">Open paper ↗</a>`}
@@ -416,6 +497,81 @@
       ${body || `<div class="empty">The atlas fills up as you get cards.</div>`}</div>`;
   }
 
+  const followState = { q: "", results: null, searching: false, allPositions: false };
+  function renderFollow() {
+    const view = $("#view"); view.className = "";
+    const canEdit = Boolean(localStorage.getItem(TOKEN_KEY));
+    if (!follow.loaded) { loadFollow(); }
+    const seeds = follow.data.seeds;
+    const seedRows = seeds.map((sd) => {
+      const w = seedWeight(sd);
+      return `<div class="row" style="cursor:default"><span class="em">🌱</span><span style="flex:1">
+        <div class="rt">${esc(sd.title || sd.id)}</div>
+        <div class="rm"><span>added ${esc(sd.added || "")}</span><span>${w > 0 ? `${Math.round(w * 100)}% strength` : "expired"}</span></div>
+        <div class="fade"><i style="width:${Math.round(w * 100)}%"></i></div>
+        ${canEdit ? `<div style="margin-top:8px"><button class="chip" data-action="seed-renew" data-key="${esc(sd.id)}">↻ Renew</button><button class="chip" data-action="seed-remove" data-key="${esc(sd.id)}">✕ Remove</button></div>` : ""}
+      </span></div>`;
+    }).join("");
+    const people = follow.data.people;
+    const worksFor = (pid) => ((peopleData?.people || []).find((x) => x.openalex_id === pid)?.works || [])
+      .filter((w) => followState.allPositions || ["first", "last"].includes(w.position));
+    const requested = new Set(follow.data.card_requests.map((r) => r.openalex_id));
+    const cardFor = (wid) => cards.find((c) => c.request_id === wid);
+    const peopleBlocks = people.map((pp) => {
+      const works = worksFor(pp.openalex_id);
+      return `<div class="atlas-p"><div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline">
+          <h3>${esc(pp.name)}</h3>${canEdit ? `<button class="chip" data-action="person-remove" data-key="${esc(pp.openalex_id)}">Unfollow</button>` : ""}</div>
+        <div class="count">${esc(pp.institution || "")}</div>
+        ${works.length ? works.map((w) => {
+          const c = cardFor(w.openalex_id);
+          const btn = c ? `<button class="chip" data-action="open" data-id="${esc(c.id)}">Open card →</button>`
+            : requested.has(w.openalex_id) ? `<span class="chip">Card coming in the next run</span>`
+            : canEdit ? `<button class="chip" data-action="request-card" data-key="${esc(w.openalex_id)}" data-title="${esc(w.title)}">✦ Make a card</button>` : "";
+          return `<div class="atlas-m" style="display:block">
+            <a href="${esc(safeUrl(w.url))}" target="_blank" rel="noopener" style="color:var(--text);font-weight:600;text-decoration:none">${esc(w.title)}</a>
+            <div class="rm" style="font-size:12.5px;color:var(--faint);margin:4px 0;display:flex;gap:8px;flex-wrap:wrap">
+              <span>${esc(w.date)}</span><span>${esc(w.venue)}</span><span style="color:${w.status === "preprint" ? "var(--warn)" : "var(--good)"}">${w.status === "preprint" ? "Preprint" : "Peer-reviewed"}</span>
+              <span>${esc(w.position)} author${w.n_authors > 1 ? ` of ${w.n_authors}` : ""}</span></div>${btn}</div>`;
+        }).join("") : `<p class="meta">${peopleData && (peopleData.people || []).some((x) => x.openalex_id === pp.openalex_id)
+          ? `No ${followState.allPositions ? "" : "first- or last-author "}papers in the last ${peopleData.lookback_days || 120} days.` : "Papers appear after the next daily run."}</p>`}
+      </div>`;
+    }).join("");
+    const results = followState.results ? (followState.results.length ? followState.results.map((a) => {
+      const already = people.some((pp) => pp.openalex_id === a.id);
+      return `<div class="row" style="cursor:default"><span style="flex:1"><div class="rt">${esc(a.name)}</div>
+        <div class="rm"><span>${esc(a.institution || "no institution listed")}</span><span>${a.works} works</span>${a.topic ? `<span>${esc(a.topic)}</span>` : ""}${a.orcid ? `<span>ORCID ✓</span>` : ""}</div></span>
+        ${already ? `<span class="chip">Following</span>` : `<button class="btn" data-action="person-add" data-key="${esc(a.id)}">Follow</button>`}</div>`;
+    }).join("") : `<div class="empty">No one found.</div>`) : "";
+    view.innerHTML = `<div class="page"><h1>Follow</h1>
+      ${follow.error ? `<div class="banner">${esc(follow.error)}</div>` : ""}
+      ${!canEdit ? `<div class="banner">To add seeds or people, connect GitHub on the <b>You</b> tab.</div>` : ""}
+      <div class="group-h">Seed papers</div>
+      <p class="sub">Papers that capture your work. New papers that cite them join your feed, and their topics rank higher. A seed fades to zero over 6 months unless you renew it.</p>
+      ${canEdit ? `<div style="display:flex;gap:8px;margin-bottom:12px"><input class="search" id="seed-input" placeholder="arXiv link or ID, or DOI" style="margin:0" autocomplete="off">
+        <button class="btn primary" data-action="seed-add">Add</button></div>` : ""}
+      ${seedRows || `<div class="empty" style="padding:16px">No seed papers yet. Tip: tap 🌱 on any card.</div>`}
+      <div class="group-h">People (${people.length}/${MAX_PEOPLE})</div>
+      <p class="sub">Recent papers by researchers you follow. Their first- and last-author papers also rank higher in your feed.</p>
+      ${canEdit && people.length < MAX_PEOPLE ? `<div style="display:flex;gap:8px;margin-bottom:12px"><input class="search" id="person-q" placeholder="Search a name, e.g. Warren" value="${esc(followState.q)}" style="margin:0" autocomplete="off">
+        <button class="btn primary" data-action="person-search">${followState.searching ? "…" : "Search"}</button></div>${results}` : ""}
+      ${people.length ? `<div class="filters"><button class="chip ${followState.allPositions ? "" : "on"}" data-action="positions" data-key="fl">First/last author</button><button class="chip ${followState.allPositions ? "on" : ""}" data-action="positions" data-key="all">All papers</button></div>` : ""}
+      ${peopleBlocks}
+    </div>`;
+  }
+  async function searchPeople(q) {
+    followState.q = q; followState.searching = true; renderFollow();
+    try {
+      const r = await fetch(`https://api.openalex.org/authors?search=${encodeURIComponent(q)}&per-page=8`);
+      const j = r.ok ? await r.json() : { results: [] };
+      followState.results = (j.results || []).map((a) => ({
+        id: (a.id || "").split("/").pop(), name: a.display_name, works: a.works_count || 0, orcid: a.orcid || "",
+        institution: (a.last_known_institutions || [])[0]?.display_name || "",
+        topic: (a.topics || [])[0]?.display_name || "",
+      }));
+    } catch { followState.results = []; toast("Search failed"); }
+    followState.searching = false; renderFollow();
+  }
+
   function renderMe() {
     const view = $("#view"); view.className = "";
     const readN = Object.keys(store.read).filter((id) => byId.has(id)).length;
@@ -523,6 +679,7 @@
         ${sec("Assumptions", fact(d.assumptions))}
         ${sec("Limitations and open questions", fact(d.limitations))}
         ${sec("Why this matters to you", paras(d.why_you), "you", "opinion")}
+        ${(c.seed_cites || []).length || c.by_followed_person ? sec("Connected to what you follow", `<p>${(c.seed_cites || []).length ? `Cites your seed paper${c.seed_cites.length > 1 ? "s" : ""}: ${c.seed_cites.map((t) => `<i>${esc(t)}</i>`).join("; ")}. ` : ""}${c.by_followed_person ? "By a person you follow." : ""}</p>`) : ""}
         ${c.reason || c.taste_bonus ? sec("Why you're seeing this", `<p>${esc(c.reason || "It matched your profile keywords.")}${c.taste_bonus > 0.5 ? " It also matches topics you reacted well to." : c.taste_bonus < -0.5 ? " It scored a little lower because of past 😴 reactions, but still made the cut." : ""}</p>`) : ""}
         ${sec("Pattern for your atlas", patterns)}
         ${c.quiz ? sec("Test your intuition", quizHTML(c)) : ""}
@@ -559,7 +716,7 @@
   }
 
   // ---------- routing ----------
-  const views = { feed: renderFeed, atlas: renderAtlas, saved: renderSaved, archive: renderArchive, me: renderMe };
+  const views = { feed: renderFeed, atlas: renderAtlas, follow: renderFollow, saved: renderSaved, archive: renderArchive, me: renderMe };
   function navigate(name) {
     if (!views[name]) name = "feed";
     currentView = name;
@@ -597,6 +754,31 @@
       case "alane": archiveState.lane = archiveState.lane === key ? "" : key; renderArchive(); break;
       case "atlasby": atlasState.by = key; renderAtlas(); break;
       case "atlas-jump": closeSheet(true); atlasState.by = "problem"; atlasState.q = key; location.hash = "atlas"; break;
+      case "seed-card": {
+        const c = byId.get(id); const sid = seedFromCard(c);
+        if (!sid) { toast("This card has no arXiv ID or DOI"); break; }
+        if (follow.data.seeds.some((sd) => sd.id === sid)) { toast("Already a seed; manage it on the Follow tab"); break; }
+        addSeed(sid, c.title).then(() => refreshCardState(id)); break;
+      }
+      case "seed-add": addSeed(parseIdentifier($("#seed-input")?.value)); break;
+      case "seed-renew": updateFollow((d) => { d.seeds.forEach((sd) => { if (sd.id === key) sd.added = localDate(); }); }, "Seed renewed for 6 months"); break;
+      case "seed-remove": updateFollow((d) => { d.seeds = d.seeds.filter((sd) => sd.id !== key); }, "Seed removed"); break;
+      case "person-search": { const q = ($("#person-q")?.value || "").trim(); if (q.length > 1) searchPeople(q); break; }
+      case "person-add": {
+        const a = (followState.results || []).find((x) => x.id === key); if (!a) break;
+        updateFollow((d) => { if (d.people.length < MAX_PEOPLE && !d.people.some((pp) => pp.openalex_id === a.id))
+          d.people.push({ openalex_id: a.id, name: a.name, institution: a.institution, orcid: a.orcid, added: localDate() }); },
+          `Following ${a.name}. Papers appear after the next daily run.`).then(() => { followState.results = null; renderFollow(); });
+        break;
+      }
+      case "person-remove": updateFollow((d) => { d.people = d.people.filter((pp) => pp.openalex_id !== key); }, "Unfollowed"); break;
+      case "positions": followState.allPositions = key === "all"; renderFollow(); break;
+      case "request-card": {
+        const title = a.dataset.title || "";
+        updateFollow((d) => { if (!d.card_requests.some((r) => r.openalex_id === key)) d.card_requests.push({ openalex_id: key, title, requested: localDate() }); },
+          "Card requested. It will be in your feed after the next daily run.");
+        break;
+      }
       case "export": exportState(); break;
       case "import": $("#import-file").click(); break;
       case "sync-on": {
@@ -630,6 +812,8 @@
     return s ? s.dataset.card : null;
   }
   document.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && e.target.id === "seed-input") { addSeed(parseIdentifier(e.target.value)); return; }
+    if (e.key === "Enter" && e.target.id === "person-q") { const q = e.target.value.trim(); if (q.length > 1) searchPeople(q); return; }
     if (e.target.matches("input, textarea")) return;
     const sheetOpen = $("#sheet").classList.contains("open");
     if (e.key === "Escape" && sheetOpen) { closeSheet(); return; }
@@ -663,5 +847,5 @@
   }
 
   // ---------- boot ----------
-  loadCards().then(() => { renderProgress(); route(); });
+  loadCards().then(() => { renderProgress(); route(); if (!isDemo) loadFollow().then(() => { if (currentView === "feed") cards.forEach((c) => refreshCardState(c.id)); }); });
 })();

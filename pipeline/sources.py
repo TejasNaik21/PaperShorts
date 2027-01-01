@@ -299,6 +299,9 @@ def dedupe(papers: list[dict]) -> list[dict]:
             kept = merged[existing]
             if paper.get("status") == "peer-reviewed":
                 kept["status"] = "peer-reviewed"
+            for field in ("seed_cites", "seed_weight"):
+                if paper.get(field) and not kept.get(field):
+                    kept[field] = paper[field]
             for field in ("doi", "arxiv_id", "image", "abstract", "editorial"):
                 if not kept[field] and paper[field]:
                     kept[field] = paper[field]

@@ -18,6 +18,33 @@ limitations, why it matters to me, jargon and where to start reading.
 - Keyboard: ↑/↓ or j/k, Enter, r, s, Esc.
 - Reading state is stored in the browser and, with sync on, in `feedback/`. Export/Import is on the **You** tab.
 
+## Follow tab: seed papers and people
+
+Both are saved to `feedback/follow.json` through the same GitHub token as reactions, and the
+06:30 UTC run uses them. None of this uses Gemini; lookups go to [OpenAlex](https://openalex.org).
+
+**Seed papers** (paste an arXiv link or DOI, or tap 🌱 on any card):
+- New papers that **cite** a seed (last 45 days) join the candidate pool with a strong boost and go
+  to "Close to your work", even if they match no keywords.
+- The seed's OpenAlex keywords and topics boost matching papers, and the reranker is told which
+  papers you marked as relevant.
+- A seed counts fully when added and **fades linearly to zero over 6 months**. Renew or remove it
+  on the Follow tab.
+- Paywalled seeds are fine: only metadata and citation links are needed.
+
+**People** (up to 5, searched by name, then pick the right person):
+- The Follow tab lists their papers from the last 120 days, first/last-author only by default.
+- Their first/last-author papers get a boost in the daily feed.
+- **✦ Make a card** on any paper queues it; the next run writes a quote-checked card marked
+  "You asked for this" (at most 2 per run, in addition to the daily 3).
+
+## Models
+
+- Gemini **Flash** picks papers and writes cards (and the weekly taste note).
+- Gemini **Flash-Lite** chooses cover figures (a mechanical job with far higher free limits).
+- Override with the repository variables `GEMINI_MODEL` and `GEMINI_LITE_MODEL`.
+- Optional `OPENALEX_API_KEY` secret raises OpenAlex's free daily allowance; not needed at this volume.
+
 ## No made-up content
 
 Papers are **selected** from titles and abstracts, but cards are **written** only from the paper:

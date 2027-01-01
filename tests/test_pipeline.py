@@ -228,10 +228,10 @@ def test_end_to_end_with_fake_llm(sandbox, monkeypatch):
     monkeypatch.setattr(figures, "fetch_url", lambda *a, **k: b"\x89PNG fake")
     calls = []
 
-    def fake_llm(system, prompt, temperature=0.4, retries=4, images=None):
+    def fake_llm(system, prompt, temperature=0.4, retries=4, images=None, **kw_tier):
         calls.append(system)
         if system == figures.SYSTEM:
-            assert len(images) == 2
+            assert len(images) == 2 and kw_tier.get("tier") == "lite"
             return {"paper_kind": "experiment", "figure": 1, "figure_kind": "setup", "why": "w"}
         if system == run.prompts.RERANK_SYSTEM:
             ids = [json.loads(line)["id"] for line in prompt.split("Candidates:\n")[1].split("\n\nReturn:")[0].splitlines()]
@@ -261,8 +261,9 @@ def test_empty_model_env_uses_default(monkeypatch):
     monkeypatch.setenv("LLM_PROVIDER", "gemini")
     monkeypatch.setenv("GEMINI_API_KEY", "k")
     monkeypatch.setenv("GEMINI_MODEL", "")
-    monkeypatch.setattr(llm, "_resolved_gemini_model", None)
+    monkeypatch.setattr(llm, "_resolved", {})
     assert llm.model_name() == llm.DEFAULT_GEMINI_MODEL
+    assert llm.model_name("lite") == llm.DEFAULT_GEMINI_LITE_MODEL
 
 
 def test_gemini_404_switches_to_available_model(monkeypatch):
@@ -271,8 +272,8 @@ def test_gemini_404_switches_to_available_model(monkeypatch):
     monkeypatch.setenv("LLM_PROVIDER", "gemini")
     monkeypatch.setenv("GEMINI_API_KEY", "k")
     monkeypatch.setenv("GEMINI_MODEL", "retired-model")
-    monkeypatch.setattr(llm, "_resolved_gemini_model", None)
-    monkeypatch.setattr(llm, "_pick_available_gemini_model", lambda: "gemini-9-flash")
+    monkeypatch.setattr(llm, "_resolved", {})
+    monkeypatch.setattr(llm, "_pick_available_gemini_model", lambda tier="main": "gemini-9-flash")
     used = []
 
     def fake_call(system, prompt, temperature, images=None):
@@ -454,3 +455,87 @@ def test_guess_status_for_old_cards():
     assert run._guess_status({"source": "PRX Quantum"}) == "peer-reviewed"
     assert run._guess_status({"source": "arXiv quant-ph", "doi": ""}) == "preprint"
     assert run._guess_status({"source": "arXiv quant-ph", "doi": "10.1103/x"}) == "peer-reviewed"
+
+
+# ---------- follow: seeds, people, requests ----------
+import follow as follow_mod  # noqa: E402
+import openalex  # noqa: E402
+
+
+def _work(wid, title, refs=(), doi="", arxiv="", authors=("A. One", "B. Two"), author_ids=("A1", "A2"), date_="2025-01-05"):
+    return {
+        "id": f"https://openalex.org/{wid}", "title": title, "publication_date": date_, "publication_year": 2025,
+        "doi": f"https://doi.org/{doi}" if doi else None, "type": "article",
+        "abstract_inverted_index": {"We": [0], "study": [1], "dipolar": [2], "fields.": [3]},
+        "referenced_works": [f"https://openalex.org/{r}" for r in refs],
+        "primary_location": {"source": {"display_name": "J. Chem. Phys."},
+                             "landing_page_url": f"https://arxiv.org/abs/{arxiv}" if arxiv else ""},
+        "authorships": [{"author": {"id": f"https://openalex.org/{i}", "display_name": n}} for n, i in zip(authors, author_ids)],
+        "keywords": [{"display_name": "Distant dipolar field"}], "topics": [{"display_name": "NMR spectroscopy"}],
+    }
+
+
+def test_parse_identifier_variants():
+    assert openalex.parse_identifier("https://arxiv.org/abs/2401.01234v3") == "arxiv:2401.01234"
+    assert openalex.parse_identifier("2401.01234") == "arxiv:2401.01234"
+    assert openalex.parse_identifier("https://doi.org/10.1063/1.478343") == "doi:10.1063/1.478343"
+    assert openalex.parse_identifier("10.48550/arXiv.2401.01234") == "arxiv:2401.01234"
+    assert openalex.parse_identifier("hello") == ""
+
+
+def test_seed_fades_over_six_months():
+    today = date(2026, 7, 1)
+    assert follow_mod.seed_weight({"added": "2026-07-01"}, today) == 1.0
+    assert abs(follow_mod.seed_weight({"added": "2026-04-02"}, today) - 0.5) < 0.01
+    assert follow_mod.seed_weight({"added": "2025-12-01"}, today) == 0.0
+
+
+def test_citing_candidates_mark_which_seed(monkeypatch):
+    seeds = [{"openalex_id": "W1", "title": "Jeener 1999", "weight": 0.8, "keywords": []}]
+    monkeypatch.setattr(openalex, "citing_works", lambda ids, since: [
+        _work("W9", "New distant dipolar field paper", refs=["W1"], arxiv="2501.05555"),
+        _work("W8", "Unrelated", refs=["W7"])])
+    got = follow_mod.citing_candidates(seeds, date(2025, 1, 10), log=lambda *a: None)
+    assert len(got) == 1 and got[0]["seed_cites"] == ["Jeener 1999"] and got[0]["seed_weight"] == 0.8
+    assert got[0]["arxiv_id"] == "2501.05555" and got[0]["abstract"] == "We study dipolar fields."
+
+
+def test_seed_citing_paper_goes_to_research_lane_even_without_keywords():
+    profile = run.load_profile()
+    p = sources.make_paper(title="A paper with no profile words", abstract="Nothing matching.", quality=0.5)
+    p["seed_cites"], p["seed_weight"] = ["Jeener 1999"], 1.0
+    scored = run.prescore([p], profile)
+    assert scored and scored[0]["lane"] == "research" and scored[0]["prescore"] >= follow_mod.SEED_CITE_BONUS
+
+
+def test_people_positions_and_feed_boost(monkeypatch):
+    monkeypatch.setattr(openalex, "author_works", lambda aid, since: [
+        _work("W5", "Last-author paper", doi="10.1/x", author_ids=("A9", "A1")),
+        _work("W6", "Middle-author paper", doi="10.1/y", authors=("x", "y", "z"), author_ids=("A9", "A1", "A3"))])
+    data = follow_mod.people_papers({"people": [{"openalex_id": "A1", "name": "Warren"}]}, date(2025, 2, 1), log=lambda *a: None)
+    works = data["people"][0]["works"]
+    assert [w["position"] for w in works] == ["last", "middle"]
+    assert follow_mod.people_ids(data) == {"doi:10.1/x"}  # only first/last-author papers boost the feed
+
+
+def test_follow_stage_resolves_seeds_and_writes_requested_card(sandbox, monkeypatch):
+    fb = sandbox / "feedback"
+    fb.mkdir()
+    (fb / "follow.json").write_text(json.dumps({
+        "seeds": [{"id": "doi:10.1063/1.478343", "added": "2025-01-01"}],
+        "people": [],
+        "card_requests": [{"openalex_id": "W42", "title": "Requested", "requested": "2025-01-05"}]}))
+    monkeypatch.setattr(openalex, "work", lambda i: _work("W1", "Jeener unified derivation"))
+    monkeypatch.setattr(openalex, "get", lambda path, params=None: _work("W42", "Requested paper", arxiv="2501.09999"))
+    monkeypatch.setattr(openalex, "citing_works", lambda ids, since: [])
+    for k in ("GEMINI_API_KEY", "OPENAI_API_KEY", "LLM_PROVIDER"):
+        monkeypatch.delenv(k, raising=False)
+    run.main(["--date", "2025-01-06"])
+    cards = read_cards(sandbox)
+    req = [c for c in cards if c["lane"] == "requested"]
+    assert len(req) == 1 and req[0]["request_id"] == "W42" and req[0]["lane_label"] == "You asked for this"
+    assert len([c for c in cards if c["lane"] != "requested"]) == 3  # requests don't use up the daily 3
+    seeds = json.loads((sandbox / "state" / "seeds.json").read_text())
+    assert seeds["doi:10.1063/1.478343"]["keywords"] == ["distant dipolar field", "nmr spectroscopy"]
+    run.main(["--date", "2025-01-07"])
+    assert len([c for c in read_cards(sandbox) if c["lane"] == "requested"]) == 1  # not written twice

@@ -94,6 +94,7 @@ def choose_figure(title: str, abstract: str, figures: list[dict]) -> dict:
                     PROMPT.format(title=title, abstract=abstract[:1200], n=len(cands), last=len(cands) - 1, captions=captions),
                     temperature=0.1,
                     images=images,
+                    tier="lite",  # mechanical job: Flash-Lite has far higher free limits
                 )
                 idx = out.get("figure", -1)
                 if not isinstance(idx, int) or not -1 <= idx < len(cands):

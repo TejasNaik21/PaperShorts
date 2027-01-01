@@ -44,7 +44,11 @@ def available() -> bool:
 
 
 DEFAULT_GEMINI_MODEL = "gemini-flash-latest"  # alias that Google keeps pointed at the current Flash model
-_resolved_gemini_model: str | None = None
+DEFAULT_GEMINI_LITE_MODEL = "gemini-flash-lite-latest"
+# Two tiers: "main" (Flash) picks papers and writes cards; "lite" (Flash-Lite, far higher free
+# limits) does mechanical jobs such as choosing a cover figure.
+_resolved: dict[str, str] = {}
+_current_tier = "main"
 
 
 def _env(name: str, default: str) -> str:
@@ -52,15 +56,18 @@ def _env(name: str, default: str) -> str:
     return (os.environ.get(name) or "").strip() or default
 
 
-def model_name() -> str:
+def model_name(tier: str | None = None) -> str:
+    tier = tier or _current_tier
     if provider() == "gemini":
-        return _resolved_gemini_model or _env("GEMINI_MODEL", DEFAULT_GEMINI_MODEL)
+        if tier == "lite":
+            return _resolved.get("lite") or _env("GEMINI_LITE_MODEL", DEFAULT_GEMINI_LITE_MODEL)
+        return _resolved.get("main") or _env("GEMINI_MODEL", DEFAULT_GEMINI_MODEL)
     if provider() == "openai":
         return _env("OPENAI_MODEL", "llama-3.3-70b-versatile")
     return "none"
 
 
-def _pick_available_gemini_model() -> str | None:
+def _pick_available_gemini_model(tier: str = "main") -> str | None:
     """Ask the API which models this key can use and pick a Flash model. Used when the configured one 404s."""
     req = urllib.request.Request(
         "https://generativelanguage.googleapis.com/v1beta/models?pageSize=200",
@@ -75,8 +82,9 @@ def _pick_available_gemini_model() -> str | None:
         m["name"].split("/", 1)[-1] for m in models
         if "generateContent" in m.get("supportedGenerationMethods", [])
     ]
-    for prefer in ("flash-latest", "flash"):
-        cands = sorted((n for n in names if prefer in n and "lite" not in n and "image" not in n
+    want_lite = tier == "lite"
+    for prefer in (("flash-lite-latest", "flash-lite") if want_lite else ("flash-latest", "flash")):
+        cands = sorted((n for n in names if prefer in n and (("lite" in n) == want_lite) and "image" not in n
                         and "tts" not in n and "live" not in n), reverse=True)
         if cands:
             return cands[0]
@@ -144,12 +152,21 @@ def supports_images() -> bool:
 
 
 def complete_json(system: str, prompt: str, temperature: float = 0.4, retries: int = 4,
-                  images: list | None = None) -> dict:
+                  images: list | None = None, tier: str = "main") -> dict:
     """Call the configured model and return parsed JSON. Retries on rate limits with backoff.
     images: optional list of (label, mime_type, bytes), sent before the prompt (Gemini only)."""
+    global _current_tier
     p = provider()
     if p not in ("gemini", "openai"):
         raise LLMError("no LLM configured")
+    _current_tier = tier
+    try:
+        return _complete(p, system, prompt, temperature, retries, images, tier)
+    finally:
+        _current_tier = "main"
+
+
+def _complete(p, system, prompt, temperature, retries, images, tier) -> dict:
     call = _call_gemini if p == "gemini" else _call_openai
     delay = 20.0
     last: Exception | None = None
@@ -157,14 +174,13 @@ def complete_json(system: str, prompt: str, temperature: float = 0.4, retries: i
         try:
             return parse_json(call(system, prompt, temperature, images))
         except urllib.error.HTTPError as err:
-            global _resolved_gemini_model
             last = err
             detail = err.read()[:300].decode(errors="replace") if hasattr(err, "read") else ""
-            if err.code == 404 and p == "gemini" and _resolved_gemini_model is None:
-                fallback = _pick_available_gemini_model()
-                if fallback and fallback != model_name():
-                    print(f"model {model_name()!r} not found; switching to {fallback!r}", flush=True)
-                    _resolved_gemini_model = fallback
+            if err.code == 404 and p == "gemini" and tier not in _resolved:
+                fallback = _pick_available_gemini_model(tier)
+                if fallback and fallback != model_name(tier):
+                    print(f"model {model_name(tier)!r} not found; switching to {fallback!r}", flush=True)
+                    _resolved[tier] = fallback
                     continue
             if err.code in (429, 500, 502, 503, 504) and attempt < retries:
                 time.sleep(delay)

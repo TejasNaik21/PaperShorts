@@ -255,3 +255,8 @@ details.src blockquote { margin: 6px 0; padding: 6px 10px; border-left: 3px soli
   color: #c9d1de; font-style: italic; line-height: 1.5; border-radius: 0 8px 8px 0; }
 .sec.bg { padding: 12px 14px; border-radius: 14px; border: 1px dashed var(--line); }
 .sec.bg p { color: var(--muted); }
+
+/* ---------- follow ---------- */
+.fade { height: 4px; border-radius: 4px; background: var(--panel-2); margin-top: 8px; overflow: hidden; }
+.fade i { display: block; height: 100%; background: var(--good); }
+.tab { flex-basis: 92px; }
