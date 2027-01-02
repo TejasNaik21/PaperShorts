@@ -428,26 +428,141 @@
   "pdf": "https://arxiv.org/pdf/2612.49084",
   "arxiv_id": "2612.49084",
   "doi": "",
-  "image": "",
+  "image": "https://arxiv.org/html/2612.49084/2612.49084v1/ion-policy-regimes.png",
   "feed_image": "",
-  "image_caption": "",
+  "image_caption": "Figure 6: Best protocols and utility found in a five-node chain under the trapped-ion model. Color gives the highest negativity per second (utility). We vary the excitation . a, At fixed generation probability (), we scale both memory lifetimes. b, At fixed memory lifetimes ( and ), we scale the generation probability. Hatching identifies if the optimal protocol found performs only swaps, if it al",
   "abstract": "Quantum repeater chains form the backbone of quantum networks, motivating the study of their performance in realistic settings. Such studies typically resort to simplified error models or to computationally expensive simulations. This makes it challenging to study chains in which entanglement is generated according to recent demonstrations (e.g., using trapped ions), where noise is best described as a combination of amplitude damping and Pauli noise. Here, we show that such noise processes can still be tracked efficiently, by generalizing the Pauli-Fourier representation often used for Pauli noise to also include amplitude damping, and implementing it in an efficient algorithm. This allows us to design protocols that deliver entangled states even when simplified models predict otherwise. We show that combining a cutoff with distillation or postselection can enable entanglement distribution in regimes where neither mechanism alone suffices, highlighting how our work can guide the efficient design of quantum repeater protocols.",
   "published": "2026-12",
   "status": "preprint",
-  "basis": "abstract only",
-  "model": "",
+  "basis": "full text",
+  "model": "gemini-flash-latest",
   "reason": "",
   "taste_bonus": 0.0,
-  "hook": "Efficient design of quantum repeater protocols under realistic noise",
-  "teaser": "",
-  "story": "Quantum repeater chains form the backbone of quantum networks, motivating the study of their performance in realistic settings. Such studies typically resort to simplified error models or to computationally expensive simulations. This makes it challenging to study chains in which entanglement is generated according to recent demonstrations (e.g., using trapped ions), where noise is best described as a combination of amplitude damping and Pauli noise. Here, we show that such noise processes can still be tracked efficiently, by generalizing the Pauli-Fourier representation often used for Pauli noise to also include amplitude damping, and implementing it in an efficient algorithm. This allows us to design protocols that deliver entangled states even when simplified models predict otherwise. We show that combining a cutoff with distillation or postselection can enable entanglement distribution in regimes where neither mechanism alone suffices, highlighting how our work can guide the efficient design of quantum repeater protocols.",
-  "story_is_abstract": true,
-  "emoji": "📄",
-  "deep": null,
-  "patterns": [],
-  "tags": [],
+  "seed_cites": [],
+  "by_followed_person": false,
+  "figure_checked": true,
+  "paper_kind": "",
+  "figure_kind": "",
+  "hook": "Tracking amplitude damping in quantum repeater chains via Pauli–Fourier coordinates",
+  "teaser": "Generalizing Pauli–Fourier representations to X states enables quasilinear evaluation of repeater chains under amplitude damping, distillation, and cutoffs.",
+  "hook_quotes": [
+   "Here, we show that such noise processes can still be tracked efficiently, by generalizing the Pauli–Fourier representation often used for Pauli noise to also include amplitude damping, and implementing it in an efficient algorithm."
+  ],
+  "story": [
+   {
+    "text": "Quantum repeaters distribute long-range entanglement by swapping heralded elementary links across intermediate nodes. Because retries across lossy fibers leave pairs idling in quantum memories, protocols rely on combinations of storage cutoffs, entanglement distillation, and postselection to maintain state quality.",
+    "quotes": [
+     "Adjacent nodes generate entangled pairs (elementary links), and intermediate nodes (repeaters) progressively extend the range of entanglement via entanglement swapping 8; 9; 10.",
+     "A cutoff can bound the time a pair waits in memory before being discarded, limiting decoherence at the cost of higher delivery times 22; 23; 24."
+    ]
+   },
+   {
+    "text": "Evaluating which protocol performs best requires predicting delivery-time distributions and delivered states. Existing fast deterministic methods assume Werner or Bell-diagonal twirled states, which cannot capture the non-unital population shifts of amplitude damping in physical memories or asymmetric source errors.",
+    "quotes": [
+     "This description does not capture two prominent features of near-term quantum network nodes: amplitude damping in memories 28; 29; 30; 31; 1 and the structure of source errors 32; 33; 1.",
+     "These approximations assume that the state is twirled at each step to a Werner (Bell-diagonal) state, making simulations and analytical description of repeater chains tractable but unable to capture the effects of amplitude damping."
+    ]
+   },
+   {
+    "text": "The authors solve this by extending the four-coefficient Pauli–Fourier basis of Bell-diagonal states to a six-coefficient representation covering X states. Because memory noise channels and unnormalized operations act bilinearly on link states, production-time convolutions factor into running sums, keeping evaluation quasilinear in the time horizon.",
+    "quotes": [
+     "We generalize the Pauli–Fourier representation of Bell-diagonal states 37 to X states, allowing us to track the evolution of two-qubit states under Pauli noise and amplitude damping.",
+     "Following Appendix B of Li et al.22, we factorize the update rules in Eqs. (4) and (5) and reuse running sums over production times."
+    ]
+   },
+   {
+    "text": "Applying this to realistic trapped-ion and metropolitan models reveals that amplitude damping pushes the optimal placement of distillation toward the end-to-end link. Combining cutoffs with distillation or postselection generates distributed entanglement in regimes where standard swap-only protocols fail or simplified twirled models erroneously predict separable states.",
+    "quotes": [
+     "In scenario (ii), with amplitude damping, the optimal distillation placement moves from the elementary links to the end-to-end link (tree b)."
+    ]
+   }
+  ],
+  "emoji": "🔗",
+  "deep": {
+   "problem": {
+    "text": "Designing repeater protocols requires evaluating delivery times and end-to-end quantum states under realistic noise over huge search spaces. Standard fast methods force Werner or Bell-diagonal twirling, hiding memory amplitude damping and structured source errors, while brute-force simulations scale poorly with retries.",
+    "quotes": [
+     "it is challenging to derive a deterministic and computationally tractable evaluation of protocols combining all these operations, while capturing the physical processes and hardware characteristics that arise in actual experimental setups."
+    ]
+   },
+   "why_hard": {
+    "text": "Single link delivery requires thousands of retries, and network histories branch rapidly. Tracking non-unital channels like amplitude damping generates population bias terms that Bell-diagonal frameworks cannot accommodate, threatening to make deterministic state tracking intractable.",
+    "quotes": [
+     "A single delivery can involve hundreds of thousands of retries, and the number of protocols that can possibly deliver entanglement grows rapidly with the number of nodes.",
+     "The first entry of the last row is called the population shift or bias, and makes the channel non-unital. This is the component that a Bell-diagonal representation cannot track."
+    ]
+   },
+   "results": {
+    "text": "Evaluating an X-state chain requires only 2.53 to 4.65 times the runtime of Werner models while tracking amplitude damping. In a 5-node optimistic chain, amplitude damping shifts optimal distillation from elementary to end-to-end links. In 12 of 64 trapped-ion settings, removing either distillation or the cutoff yields zero utility, and postselecting even-parity swaps rescues entanglement where all-outcome swapping produces separable states.",
+    "quotes": [
+     "Across the tested chain sizes and swap probabilities, the X-state evaluation takes 2.53 to 4.65 times as long as the Werner-state evaluation, with the advantage of capturing a broader class of states and noise processes.",
+     "In 12 of the 64 hardware settings considered, removing either the cutoff or the distillation rounds from the best protocol found gives zero utility (Supplementary Note 3).",
+     "By contrast, accepting all outcomes gives zero negativity for every swap tree and cutoff tested."
+    ]
+   },
+   "assumptions": {
+    "text": "Input links are prepared independently and in parallel; local operations and measurements are instantaneous; coherence phases are known so local Z rotations keep off-diagonal X-state terms real; classical signaling delays have a known upper bound.",
+    "quotes": [
+     "We assume the two inputs of a swap or a distillation round are prepared independently and in parallel from the start of each attempt.",
+     "We treat the application of local gates and measurements as instantaneous."
+    ]
+   },
+   "methods": [],
+   "claims": [],
+   "background": "In quantum communication networks, Werner states are invariant under arbitrary bilateral unitary twirling, parameterized by a single fidelity parameter, while Bell-diagonal states preserve four Pauli correlations. When memories experience energy relaxation (T1 decay), the non-unital nature of amplitude damping violates both symmetries, necessitating broader state descriptions.",
+   "why_you": "If you analyze spin memories or trapped ions coupled via photonic channels, simplified twirling obscures how T1 relaxation corrupts entanglement swapping. This work gives you a concrete, computationally cheap way to model asymmetric source noise and amplitude damping alongside optimal control or distillation policies.",
+   "where_to_look": "Read Section 2.1 and Equations (2)–(6) for the six-coordinate representation; Section 2.9 and Figure 7 for the parity postselection mechanism; and Section 4.2 for the factorized running-sum trick.",
+   "glossary": [
+    {
+     "term": "X state",
+     "meaning": "A density matrix whose non-zero elements lie solely along the main diagonal and anti-diagonal in the computational basis."
+    },
+    {
+     "term": "Cutoff",
+     "meaning": "A maximum storage duration after which an idling quantum link is discarded if its partner link has not yet arrived."
+    },
+    {
+     "term": "Negativity",
+     "meaning": "An entanglement measure quantifying the degree to which the partial transpose of a bipartite density matrix has negative eigenvalues."
+    }
+   ]
+  },
+  "patterns": [
+   {
+    "problem": "Simulating noisy quantum networks",
+    "method": "Compact state parameterization"
+   },
+   {
+    "problem": "Stochastic queue evaluation",
+    "method": "Factorized running-sum recursion"
+   }
+  ],
+  "tags": [
+   "quantum repeaters",
+   "amplitude damping",
+   "entanglement distillation",
+   "open quantum systems",
+   "trapped ions"
+  ],
   "quiz": null,
-  "verdict": null,
-  "rewrites": 1
+  "verdict": {
+   "read_full": "yes",
+   "reason": "Directly relevant if you work with open systems, quantum memories, or network protocols where Werner twirling hides amplitude damping and source asymmetry."
+  },
+  "grounding": {
+   "quotes_total": 30,
+   "quotes_verified": 16,
+   "removed": [
+    "key idea",
+    "limitations",
+    "method: Pauli–Fourier representation of X states",
+    "method: Factorized running-sum recursion",
+    "method: Postselected entanglement swapping",
+    "claim",
+    "claim"
+   ],
+   "numbers_removed": 0
+  },
+  "rewrites": 2
  }
 ]

@@ -1,1 +1,218 @@
-{}
+{
+ "arxiv:2612.49829": {
+  "id": "arxiv:2612.49829",
+  "relevance": 7,
+  "substance": 7,
+  "story": 7,
+  "lane": "world",
+  "reason": "Trapped-ion experiment showing entanglement can boost conditional quantum Fisher information under non-Hermitian dissipation.",
+  "rated": "2027-01-02"
+ },
+ "arxiv:2612.49753": {
+  "id": "arxiv:2612.49753",
+  "relevance": 8,
+  "substance": 6,
+  "story": 7,
+  "lane": "research",
+  "reason": "Uses deep learning on simulated Hahn-echo decays to infer nuclear spin bath concentration around an NV center.",
+  "rated": "2027-01-02"
+ },
+ "arxiv:2612.47812": {
+  "id": "arxiv:2612.47812",
+  "relevance": 9,
+  "substance": 8,
+  "story": 8,
+  "lane": "research",
+  "reason": "Provides an exact group-theoretic multiplicity-space reduction of Lindbladians with strong non-Abelian symmetries, directly relevant to decoherence-free subspaces.",
+  "rated": "2027-01-02"
+ },
+ "arxiv:2612.49788": {
+  "id": "arxiv:2612.49788",
+  "relevance": 5,
+  "substance": 7,
+  "story": 7,
+  "lane": "field",
+  "reason": "Analyzes spatial non-Markovianity in classical Gibbs states using collision-probability witnesses, though far from open quantum system dynamics.",
+  "rated": "2027-01-02"
+ },
+ "arxiv:2612.48553": {
+  "id": "arxiv:2612.48553",
+  "relevance": 7,
+  "substance": 7,
+  "story": 8,
+  "lane": "field",
+  "reason": "Derives exact sensor coupling conditions to retain Heisenberg scaling under spatially correlated noise using incommensurate spatial frequencies.",
+  "rated": "2027-01-02"
+ },
+ "arxiv:2612.48508": {
+  "id": "arxiv:2612.48508",
+  "relevance": 9,
+  "substance": 8,
+  "story": 8,
+  "lane": "research",
+  "reason": "Shows how single-particle nonlinear control in higher-spin ensembles reshapes one-axis-twisted states to enhance metrology with linear readout.",
+  "rated": "2027-01-02"
+ },
+ "arxiv:2612.47973": {
+  "id": "arxiv:2612.47973",
+  "relevance": 6,
+  "substance": 7,
+  "story": 7,
+  "lane": "world",
+  "reason": "Examines quantum interference causing suppressed fragment sizes during quenches in Rydberg atom chains.",
+  "rated": "2027-01-02"
+ },
+ "arxiv:2612.48015": {
+  "id": "arxiv:2612.48015",
+  "relevance": 6,
+  "substance": 7,
+  "story": 7,
+  "lane": "world",
+  "reason": "Derives bounds separating real and complex quantum network correlations and tests them on an eight-qubit superconducting processor.",
+  "rated": "2027-01-02"
+ },
+ "arxiv:2612.47319": {
+  "id": "arxiv:2612.47319",
+  "relevance": 7,
+  "substance": 7,
+  "story": 7,
+  "lane": "field",
+  "reason": "Links quantum Fisher information directly to trace speed for two-level sub-coherences and derives bounds under open-system noise.",
+  "rated": "2027-01-02"
+ },
+ "doi:10.1038/s41567-026-03494-y": {
+  "id": "doi:10.1038/s41567-026-03494-y",
+  "relevance": 6,
+  "substance": 8,
+  "story": 8,
+  "lane": "world",
+  "reason": "Rydberg tweezer experiment demonstrating kinetically induced hole-magnon bound states in frustrated geometry.",
+  "rated": "2027-01-02"
+ },
+ "arxiv:2612.51024": {
+  "id": "arxiv:2612.51024",
+  "relevance": 7,
+  "substance": 8,
+  "story": 8,
+  "lane": "field",
+  "reason": "Demonstrates that critical slowing down in driven resonators preserves parameter estimation precision against imperfect detector efficiency.",
+  "rated": "2027-01-02"
+ },
+ "arxiv:2612.48963": {
+  "id": "arxiv:2612.48963",
+  "relevance": 5,
+  "substance": 6,
+  "story": 6,
+  "lane": "world",
+  "reason": "Digital quantum simulation of the extended SSH spin model on a superconducting processor using single-basis correlation markers.",
+  "rated": "2027-01-02"
+ },
+ "arxiv:2612.50838": {
+  "id": "arxiv:2612.50838",
+  "relevance": 7,
+  "substance": 7,
+  "story": 7,
+  "lane": "field",
+  "reason": "Identifies how repelling limit cycles imprint topological phase winding on left Liouvillian eigenoperators in driven-dissipative resonators.",
+  "rated": "2027-01-02"
+ },
+ "arxiv:2612.50403": {
+  "id": "arxiv:2612.50403",
+  "relevance": 9,
+  "substance": 8,
+  "story": 8,
+  "lane": "research",
+  "reason": "Reveals emergent macroscopic few-level dynamics and cat-state formation in higher-order collective spin-squeezing Hamiltonians via mapping to critical SSH chains.",
+  "rated": "2027-01-02"
+ },
+ "arxiv:2612.50088": {
+  "id": "arxiv:2612.50088",
+  "relevance": 4,
+  "substance": 6,
+  "story": 5,
+  "lane": "field",
+  "reason": "Doctoral thesis covering a broad spread from channel capacity to continuous measurement trajectories.",
+  "rated": "2027-01-02"
+ },
+ "arxiv:2612.48234": {
+  "id": "arxiv:2612.48234",
+  "relevance": 3,
+  "substance": 7,
+  "story": 6,
+  "lane": "world",
+  "reason": "Algorithmic resource estimation for quantum chemistry on large orbital active spaces, outside core sensing/spin interests.",
+  "rated": "2027-01-02"
+ },
+ "arxiv:2612.47915": {
+  "id": "arxiv:2612.47915",
+  "relevance": 7,
+  "substance": 7,
+  "story": 7,
+  "lane": "research",
+  "reason": "Practical engineering of phase-coherent multitone microwave sources with subnanosecond timing precision, benchmarked on NV center spins.",
+  "rated": "2027-01-02"
+ },
+ "arxiv:2612.47383": {
+  "id": "arxiv:2612.47383",
+  "relevance": 4,
+  "substance": 5,
+  "story": 5,
+  "lane": "field",
+  "reason": "Benchmarking classical vs quantum error-correcting codes specifically for image payload transmission over damping channels.",
+  "rated": "2027-01-02"
+ },
+ "arxiv:2612.47289": {
+  "id": "arxiv:2612.47289",
+  "relevance": 9,
+  "substance": 8,
+  "story": 8,
+  "lane": "research",
+  "reason": "Investigates decoherence-free subspaces and bound states in the continuum for giant atoms in waveguide arrays beyond the Markov approximation.",
+  "rated": "2027-01-02"
+ },
+ "arxiv:2612.50999": {
+  "id": "arxiv:2612.50999",
+  "relevance": 7,
+  "substance": 8,
+  "story": 8,
+  "lane": "world",
+  "reason": "Neutral atom processor architecture operating gates and measurements on ancilla atoms moving continuously at 0.55 m/s.",
+  "rated": "2027-01-02"
+ },
+ "arxiv:2612.50811": {
+  "id": "arxiv:2612.50811",
+  "relevance": 5,
+  "substance": 6,
+  "story": 6,
+  "lane": "world",
+  "reason": "Simulates traversable wormhole / SYK dynamics on IonQ trapped-ion hardware using symmetry-based quantum subspace expansion.",
+  "rated": "2027-01-02"
+ },
+ "arxiv:2612.48238": {
+  "id": "arxiv:2612.48238",
+  "relevance": 8,
+  "substance": 8,
+  "story": 8,
+  "lane": "research",
+  "reason": "Proposes autonomous preparation of long-range multipartite entangled states using a single incoherent pump driving a central ancilla into a decoherence-free subspace.",
+  "rated": "2027-01-02"
+ },
+ "arxiv:2612.47362": {
+  "id": "arxiv:2612.47362",
+  "relevance": 5,
+  "substance": 7,
+  "story": 7,
+  "lane": "field",
+  "reason": "Proves that optimizing Gaussian probe states for lossy interferometry is NP-hard via a reduction to Max-Cut.",
+  "rated": "2027-01-02"
+ },
+ "doi:10.1103/qxyz-nsfy": {
+  "id": "doi:10.1103/qxyz-nsfy",
+  "relevance": 8,
+  "substance": 7,
+  "story": 7,
+  "lane": "research",
+  "reason": "Introduces interaction-induced frequency splitting in collective atomic emission, modifying traditional Dicke superradiance channels.",
+  "rated": "2027-01-02"
+ }
+}

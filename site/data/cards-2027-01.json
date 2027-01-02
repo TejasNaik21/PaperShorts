@@ -1,0 +1,586 @@
+[
+ {
+  "id": "2415e89e2316",
+  "paper_id": "arxiv:2612.47812",
+  "date": "2027-01-02",
+  "lane": "research",
+  "lane_label": "Close to your work",
+  "title": "Open quantum systems with strong symmetries: Multiplicity-space reduction of steady states and spectra",
+  "authors": [
+   "Fei Liu",
+   "Jiahao Zhou",
+   "Jiayin Gu"
+  ],
+  "source": "arXiv quant-ph",
+  "editorial": "",
+  "url": "https://arxiv.org/abs/2612.47812",
+  "pdf": "https://arxiv.org/pdf/2612.47812",
+  "arxiv_id": "2612.47812",
+  "doi": "",
+  "image": "https://arxiv.org/html/2612.47812/2612.47812v1/figure1.png",
+  "feed_image": "",
+  "image_caption": "Figure 1: Schematic of block and sub-block structure of a density matrix in the strong-symmetry basis.",
+  "abstract": "Using group representation theory, we formulate an exact multiplicity-space reduction of the Lindblad dynamics for open quantum systems with strong symmetries, including non-Abelian symmetry groups. The operator space is decomposed into blocks, and the full Liouvillian is reduced to smaller Liouvillians acting on the corresponding multiplicity-space operator blocks for every pair of irreducible representations. This reduction yields the complete steady-state manifold and density matrix, provides the steady-state degeneracy formula, and clarifies when the previously established group-theoretic lower bound on steady-state degeneracy is not saturated: the extra degeneracy arises either from the kernels of the diagonal reduced Liouvillians with dimension larger than one, which produce additional steady states and intra-sector coherences, or from inter-sector zero modes, which produce persistent inter-sector coherences. The same block structure allows the Liouvillian spectrum to be assembled from the reduced Liouvillians, avoiding direct diagonalization of the full Liouvillian. We illustrate the framework with an exactly solvable two-qubit model with a strong $\\mathbb{Z}_2$ symmetry and a fully connected open quantum spin model with non-Abelian permutation symmetry.",
+  "published": "2026-12",
+  "status": "preprint",
+  "basis": "full text",
+  "model": "gemini-flash-latest",
+  "reason": "Provides an exact group-theoretic multiplicity-space reduction of Lindbladians with strong non-Abelian symmetries, directly relevant to decoherence-free subspaces.",
+  "taste_bonus": 0.0,
+  "seed_cites": [],
+  "by_followed_person": false,
+  "figure_checked": true,
+  "paper_kind": "",
+  "figure_kind": "",
+  "hook": "Multiplicity-space reduction for open systems with strong symmetries",
+  "teaser": "Decomposing the Liouvillian into multiplicity-space blocks yields exact steady-state manifolds, degeneracy formulas, and spectra without full diagonalization.",
+  "hook_quotes": [
+   "Using group representation theory, we formulate an exact multiplicity-space reduction of the Lindblad dynamics for open quantum systems with strong symmetries, including non-Abelian symmetry groups."
+  ],
+  "story": [
+   {
+    "text": "Strong symmetries in Markovian open quantum systems occur when a unitary symmetry commutes with both the system Hamiltonian and every Lindblad jump operator. This symmetry splits the Hilbert space into invariant sectors and prevents the Liouvillian from mixing distinct operator blocks, guaranteeing multiple steady states and protected subspaces.",
+    "quotes": [
+     "A strong symmetry is a unitary operator that commutes with the Hamiltonian and every jump operator of the quantum master equation [1]."
+    ]
+   },
+   {
+    "text": "Prior work derived a group-theoretic lower bound on steady-state degeneracy from representation theory alone. However, representation theory cannot tell whether this lower bound is saturated, nor does it provide a practical way to construct the full Liouvillian spectrum, which becomes computationally intractable as Hilbert space dimensions explode.",
+    "quotes": [
+     "However, as they explicitly pointed out, the representation-theoretic construction alone is insufficient even to determine whether this lower bound is saturated. A more direct approach is to analyze the Liouvillian itself.",
+     "For a generic system, the matrix representation of the Liouvillian becomes exponentially large with the number of degrees of freedom, so computing the full spectrum by direct diagonalization is computationally demanding."
+    ]
+   },
+   {
+    "text": "The authors apply Schur's lemma to decompose each symmetry sector into a tensor product of an irreducible representation space and a multiplicity space. Because the Hamiltonian and jump operators act trivially on the representation spaces, the full Liouvillian decomposes into smaller reduced Liouvillians acting solely on multiplicity-space operator blocks for every pair of sectors.",
+    "quotes": [
+     "By Schur’s lemma, any operator that commutes with the representation must act as a scalar multiple of the identity on each irrep space [31].",
+     "By Schur’s lemma, these reduced equations act on the multiplicity-space operator blocks rather than on the full blocks"
+    ]
+   },
+   {
+    "text": "This multiplicity reduction yields an exact formula for steady-state degeneracy and explains why systems exceed the group-theoretic bound: extra degeneracy stems either from multidimensional kernels in diagonal reduced Liouvillians or from inter-sector zero modes. Furthermore, the entire Liouvillian spectrum can be assembled directly from the reduced blocks, which the authors demonstrate analytically for a two-qubit model and numerically for a five-spin permutation-symmetric model.",
+    "quotes": [
+     "This reduction yields the complete steady-state manifold and density matrix, provides the steady-state degeneracy formula, and clarifies when the previously established group-theoretic lower bound on steady-state degeneracy is not saturated: the extra degeneracy arises either from the kernels of the diagonal reduced Liouvillians with dimension larger than one, which produce additional steady states and intra-sector coherences, or from inter-sector zero modes, which produce persistent inter-sector coherences."
+    ]
+   }
+  ],
+  "emoji": "🧩",
+  "deep": {
+   "problem": {
+    "text": "The authors solve the problem of constructing the exact steady-state manifold, determining whether the group-theoretic steady-state degeneracy lower bound is saturated, and calculating the full Liouvillian spectrum in open quantum systems possessing strong non-Abelian or Abelian symmetries.",
+    "quotes": [
+     "In this paper, we examine the construction of the steady-state manifold and the computation of the full Liouvillian spectrum for open quantum systems with strong symmetries, especially those with non-Abelian symmetry groups."
+    ]
+   },
+   "why_hard": {
+    "text": "Group representation theory alone can identify conserved quantities and provide lower bounds, but it cannot determine whether those bounds are saturated because saturation depends on the detailed Lindblad generator dynamics. Meanwhile, direct numerical diagonalization of the full Liouvillian is severely limited by exponential scaling with system size.",
+    "quotes": [
+     "However, as they explicitly pointed out, the representation-theoretic construction alone is insufficient even to determine whether this lower bound is saturated. A more direct approach is to analyze the Liouvillian itself.",
+     "For a generic system, the matrix representation of the Liouvillian becomes exponentially large with the number of degrees of freedom, so computing the full spectrum by direct diagonalization is computationally demanding."
+    ]
+   },
+   "key_idea": {
+    "text": "By Schur's lemma, the Hamiltonian and jump operators act as the identity on the irreducible representation spaces and act non-trivially only on the multiplicity spaces. Consequently, the master equation decomposes into uncoupled reduced Liouvillians acting on operator blocks labeled by pairs of representations, allowing the steady states, coherences, and spectra to be computed purely within multiplicity spaces.",
+    "quotes": [
+     "Hence, the fact that the Hamiltonian commutes with the unitary representation of the strong symmetry group implies that the Hamiltonian is block-diagonal, $H=\\bigoplus_{\\alpha}H_{\\alpha}$ . In particular, the Hamiltonian restricted to the $\\alpha$ -sector takes the form $H_{\\alpha}=I_{\\mathcal{V}_{\\alpha}}\\otimes h_{\\alpha}$ , where $I_{\\mathcal{V}_{\\alpha}}$ is the identity operator on $\\mathcal{V}_{\\alpha}$ , and $h_{\\alpha}$ acts only on the multiplicity space $\\mathcal{M}_{\\alpha}$ .",
+     "In contrast to generic quantum master equations, for an open quantum system with strong symmetries, the full spectrum is the union of the spectra of these reduced Liouvillians, with the corresponding multiplicities."
+    ]
+   },
+   "results": {
+    "text": "The steady-state degeneracy formula is shown to be the sum over all representation pairs of the product of representation dimensions and multiplicity kernel dimensions. In a driven two-qubit model with Z2 symmetry, the degeneracy is 4 (exceeding the bound of 2 due to an inter-sector zero mode), while in a five-spin permutation-symmetric model, the degeneracy is 5, exactly saturating the bound.",
+    "quotes": [
+     "Consequently, the steady-state degeneracy of the open quantum system with the strong symmetry group is\n\n $\\displaystyle D=\\sum_{\\alpha,\\beta}d_{\\alpha}d_{\\beta}\\,n_{\\alpha\\beta}.$",
+     "Because of the nonzero inter-sector steady-state coherence, the steady-state degeneracy of the driven two-qubit system is $D=4$ instead of the lower bound $D_{\\mathrm{g}}=2$ .",
+     "Therefore,\nthe degeneracy of the steady-state density matrix is $D=1\\cdot 1^{2}+1\\cdot 2^{2}=5$ . That is, for the given parameters, the group-theoretic lower bound $D_{\\mathrm{g}}$ is saturated [8]"
+    ]
+   },
+   "assumptions": {
+    "text": "The open quantum system is described by a Lindblad quantum master equation in a finite-dimensional Hilbert space, and undamped purely imaginary Liouvillian eigenvalues are assumed absent when writing the asymptotic steady state.",
+    "quotes": [
+     "Throughout this paper, the Hilbert space is considered to be finite-dimensional."
+    ]
+   },
+   "limitations": {
+    "text": "The paper does not analyze the thermodynamic limit or many-body critical behavior, and points out that the reduction advantage depends on the number of sector pairs.",
+    "quotes": [
+     "Note that the total cost also depends on the number of sector pairs.",
+     "We do not address the thermodynamic limit or many-body questions in this paper, so we select five spins ( $N=3$ ) for illustration."
+    ]
+   },
+   "methods": [
+    {
+     "name": "multiplicity-space reduced Liouvillian decomposition",
+     "what": "Projects the Liouvillian onto individual pairs of irreducible representations and traces out representation spaces, producing reduced generators acting only on multiplicity spaces.",
+     "role": "Serves as the core analytical and computational engine to determine zero modes, steady states, and the relaxation spectrum block by block.",
+     "intuition": "Because strong symmetry forces all physical operations to act as the identity on the representation spaces (by Schur's lemma), any dissipative or coherent dynamics can only alter the multiplicity labels.",
+     "reach_for_it_when": "Simulating or classifying steady states of Markovian open systems that possess non-Abelian or permutation symmetries.",
+     "quotes": [
+      "Since the multiplicity-space operator blocks are much smaller than the full operator space, the computational cost for obtaining the full spectrum is substantially reduced."
+     ]
+    }
+   ],
+   "claims": [
+    {
+     "claim": "The full Liouvillian spectrum equals the union of the spectra of the reduced Liouvillians, weighted by the representation dimensions.",
+     "evidence": "Derived analytically via the tensor-product structure of the Liouvillian blocks and confirmed numerically against full matrix diagonalization in a five-spin model.",
+     "strength": "shown",
+     "quotes": [
+      "Because the spectrum of $\\mathcal{L}_{\\alpha\\beta}$ consists of the spectrum of the reduced Liouvillian repeated $d_{\\alpha}d_{\\beta}$ times [Eq. (2)], the degeneracy of $\\lambda$ in $\\mathcal{L}$ is then\n\n $\\displaystyle m_{\\mathcal{L}}(\\lambda)=\\sum_{\\alpha,\\beta}d_{\\alpha}d_{\\beta}\\,m_{\\alpha\\beta}(\\lambda).$"
+     ]
+    },
+    {
+     "claim": "Non-saturation of the group-theoretic lower bound is determined entirely by multiplicity-space zero modes.",
+     "evidence": "Proven through the explicit kernel decomposition of the reduced Liouvillians and demonstrated in the two-qubit engineered dissipation model.",
+     "strength": "shown",
+     "quotes": [
+      "If $n_{\\alpha\\alpha}=1$ and $n_{\\alpha\\beta}=0$ for all $\\alpha\\neq\\beta$ , Eq. (9) reduces to $D_{\\mathrm{g}}=\\sum_{\\alpha}d_{\\alpha}^{2}$ , which is precisely the group-theoretic lower bound for the degeneracy established by Zhang et al. [8]. This shows that $\\ker\\mathcal{L}^{\\rm mult}_{\\alpha\\beta}$ determines whether the bound is saturated."
+     ]
+    }
+   ],
+   "background": "",
+   "why_you": "This framework directly generalizes the operator algebra used in decoherence-free subspaces and noiseless subsystems to open-system spectra. For spin ensembles with permutation or spatial symmetries, it provides a rigorous path to decompose master equations and evaluate whether inter-sector coherences survive dissipation.",
+   "where_to_look": "Read Section III for the reduced Liouvillian construction, Section IV for the steady-state degeneracy formula Eq. (9), and inspect Figure 3 alongside Section VI.2 to see the numerical spectral assembly for the five-spin permutation-symmetric system.",
+   "glossary": [
+    {
+     "term": "Strong symmetry",
+     "meaning": "A symmetry whose unitary generator commutes simultaneously with the system Hamiltonian and all Lindblad jump operators."
+    },
+    {
+     "term": "Multiplicity space",
+     "meaning": "The Hilbert subspace that indexes equivalent copies of the same irreducible representation in a reducible group representation."
+    },
+    {
+     "term": "Inter-sector coherence",
+     "meaning": "Off-diagonal density matrix elements connecting two distinct irreducible representation sectors."
+    }
+   ]
+  },
+  "patterns": [
+   {
+    "problem": "Constraining non-Markovian master equations from symmetry",
+    "method": "Canonical generator decomposition with Schur's lemma"
+   }
+  ],
+  "tags": [
+   "open quantum systems",
+   "strong symmetry",
+   "Lindblad master equation",
+   "Schur's lemma",
+   "Liouvillian spectrum",
+   "steady-state degeneracy"
+  ],
+  "quiz": {
+   "question": "To compute the steady-state manifold and spectrum of an open quantum system with a strong non-Abelian symmetry without diagonalizing the full Liouvillian, which technique do the authors formulate?",
+   "options": [
+    "multiplicity-space reduced Liouvillian decomposition",
+    "Krylov subspace time-dependent variational principle",
+    "Monte Carlo wave-function unravelling with stochastic twirling"
+   ],
+   "answer": 0,
+   "explanation": "The authors apply Schur's lemma to factor out the representation spaces, reducing the Liouvillian dynamics to smaller blocks that act exclusively on the multiplicity spaces."
+  },
+  "verdict": {
+   "read_full": "yes",
+   "reason": "It offers an exact, modular recipe for constructing Liouvillian blocks and steady states in symmetric spin systems, highly relevant to DFS design and symmetric open dynamics."
+  },
+  "grounding": {
+   "quotes_total": 23,
+   "quotes_verified": 21,
+   "removed": [],
+   "numbers_removed": 0
+  }
+ },
+ {
+  "id": "3efeec6fb980",
+  "paper_id": "arxiv:2612.48553",
+  "date": "2027-01-02",
+  "lane": "field",
+  "lane_label": "Your field",
+  "title": "Arithmetic protection in passive quantum sensing",
+  "authors": [
+   "Wael Drif"
+  ],
+  "source": "arXiv quant-ph",
+  "editorial": "",
+  "url": "https://arxiv.org/abs/2612.48553",
+  "pdf": "https://arxiv.org/pdf/2612.48553",
+  "arxiv_id": "2612.48553",
+  "doi": "",
+  "image": "",
+  "feed_image": "",
+  "image_caption": "",
+  "abstract": "Entanglement can make arrays of quantum sensors far more precise, but noise can destroy this advantage. The advantage should survive if signal and noise vary along the array with different wavelengths, yet even then it can be lost. Here, we show that the outcome depends on the sensors themselves, namely on how strongly each of their internal states couples to the field. For sinusoidal signals and Gaussian noise of finite range, we derive the exact condition on these coupling strengths for the quantum Fisher information to grow as the square of the number of sensors. Otherwise the growth is only linear, for every entangled state and measurement. We show how to test this condition and to design sensors that meet it. Suppose, for example, that the signal repeats after five sensors and the noise contains every wavelength but this one. Evenly spaced coupling strengths then fail for the same reason that crystals have no fivefold symmetry. Three strengths with spacings in the golden ratio succeed, and we determine how precisely they must be tuned. Sensors can thus be protected from such noise by their coupling strengths alone, without control during the measurement.",
+  "published": "2026-12",
+  "status": "preprint",
+  "basis": "full text",
+  "model": "gemini-flash-latest",
+  "reason": "Derives exact sensor coupling conditions to retain Heisenberg scaling under spatially correlated noise using incommensurate spatial frequencies.",
+  "taste_bonus": 0.0,
+  "seed_cites": [],
+  "by_followed_person": false,
+  "figure_checked": true,
+  "paper_kind": "",
+  "figure_kind": "",
+  "hook": "Sensor level ratios decide whether entanglement advantage survives correlated noise",
+  "teaser": "In passive sensing, Heisenberg scaling against correlated noise requires sensor level differences to match signal-noise arithmetic, like quasicrystal geometry.",
+  "hook_quotes": [
+   "Sensors can thus be protected from such noise by their coupling strengths alone, without control during the measurement."
+  ],
+  "story": [
+   {
+    "text": "Entangled sensor arrays can boost parameter estimation precision from the standard quantum limit to quadratic Heisenberg scaling. In real arrays, fluctuating environmental sources often reach several neighboring sensors at once, creating spatial correlations that leave notches where the noise vanishes. If an external signal oscillates at one of these quiet wavelengths, intuition suggests that preparing an array state insensitive to the present spatial noise components should easily safeguard the quadratic scaling advantage.",
+    "quotes": [
+     "A fluctuating source usually reaches several sensors at once, so that the random fields at neighboring sites are related and some spatial components of the noise are weak or missing."
+    ]
+   },
+   {
+    "text": "However, realistic sensor arrays frequently operate passively: sensors sit at fixed positions with fixed couplings throughout the exposure. Without dynamic control pulses to synthesize continuous weights during the measurement, each sensor samples the field exclusively through discrete energy differences between its eigenstates (gaps). If the discrete set of available gaps cannot form the exact weights needed to zero out the correlated noise across sites, residual noise compounds along the array and can destroy the quadratic advantage.",
+    "quotes": [
+     "Without such control, the coupling of every sensor to the field is fixed and can take only a few values, the levels of the sensor."
+    ]
+   },
+   {
+    "text": "The author demonstrates that quadratic scaling survives if and only if there exists a periodic sequence of level differences that simultaneously cancels all noise remainders and has a nonzero overlap with the signal wave. Verifying this condition reduces to finding cycles on a finite state graph. For instance, when a signal repeats every five sites and the noise vanishes only at this frequency, evenly spaced levels inevitably fail—for the same crystallographic reason that periodic lattices forbid fivefold rotational symmetry—whereas a qutrit whose levels are spaced in the golden ratio succeeds.",
+    "quotes": [
+     "Lattices in a plane have only two-, three-, four- and sixfold rotational symmetry, which is why a crystal cannot have the symmetry of a pentagon [25]."
+    ]
+   },
+   {
+    "text": "Crucially, if no protected pattern exists, the quantum Fisher information grows strictly linearly with the number of sensors, regardless of the input entanglement, ancillary reference systems, or measurement scheme. The work derives explicit algebraic constraints on sensor level design, quantifies sensitivity thresholds to tuning miscalibrations, and shows that multi-scale arrays can achieve Heisenberg scaling even when the signal amplitude is unknown over a finite interval.",
+    "quotes": [
+     "If no such pattern exists, the growth is linear for every entangled input and every measurement."
+    ]
+   }
+  ],
+  "emoji": "📐",
+  "deep": {
+   "problem": {
+    "text": "The paper determines the exact, necessary and sufficient conditions on the internal coupling levels of quantum sensors under which an entangled array achieves Heisenberg scaling when sensing a sinusoidal signal subject to finite-range correlated Gaussian noise without active dynamical control.",
+    "quotes": [
+     "These results limit what a given array can achieve, but they do not tell which property of the levels decides between quadratic and linear growth."
+    ]
+   },
+   "why_hard": {
+    "text": "Showing that an arbitrary cat state fails is straightforward, but ruling out quadratic scaling across all entangled inputs is difficult because arbitrary superpositions can combine exponentially many configurations. Correlated noise with a notch has no independent noise in the continuous-field limit, so one must prove that restricting the field through discrete sensor levels fundamentally acts as independent noise on every valid quantum state.",
+    "quotes": [
+     "This alone does not exclude quadratic growth, because an entangled state can contain exponentially many product states at once. The proof must apply to all of them together."
+    ]
+   },
+   "key_idea": {
+    "text": "If a discrete sensor cannot form a noise-free pattern covering the signal, every sensor configuration reveals distinct noise labels to the environment. The resulting Gram matrix of environmental noise overlaps is strictly positive definite, allowing the author to mathematically split off an independent local dephasing channel via Schur multipliers. This rigorously bounds the quantum Fisher information to linear scaling for every entangled state and measurement.",
+    "quotes": [
+     "The proof must apply to all of them together. Its idea is that the noise, although it is correlated, contains a part that acts on such an array like independent noise."
+    ]
+   },
+   "results": {
+    "text": "Heisenberg scaling requires a repeating sequence of sensor gaps that cancels the noise filter while overlapping with the signal. For evenly spaced levels (qubits or standard spin-J along one axis), this is possible only for signals repeating after 3, 4, or 6 sites; all other periods require irrational level ratios. Tolerances are asymmetric: a signal wavenumber shift drops the useful array length to order 1/|kappa|, whereas level and filter detunings only limit the length to order 1/epsilon^2.",
+    "quotes": [
+     "The quadratic growth survives if and only if there is a repeating pattern of weights, each of them a difference between two levels, for which the noise cancels and the signal adds up along the array."
+    ]
+   },
+   "assumptions": {
+    "text": "Identical sensors in a 1D chain under passive sensing (no time-dependent control during field exposure), identical coupling operators with a finite spectrum of eigenvalues, stationary finite-range Gaussian noise defined by a polynomial filter, and a sinusoidal signal.",
+    "quotes": [
+     "We consider passive sensing. The array is exposed once, positions and couplings stay fixed, nothing acts on the sensors during the exposure, and nobody observes the noise."
+    ]
+   },
+   "limitations": {
+    "text": "The analysis focuses on passive sensing without mid-sequence control pulses. In small arrays, unprotected sensors with smaller level gaps can outperform protected sensors. Additionally, the scaling of the required level count for general entangled states when levels are restricted to a fine uniform grid remains an open question.",
+    "quotes": [
+     "A further open question is how much a sensor can learn about its own levels while it measures."
+    ]
+   },
+   "methods": [
+    {
+     "name": "Schur multiplier noise extraction",
+     "what": "Splits a correlated Gaussian noise channel into a concatenated channel containing an independent, local dephasing process on each sensor plus a residual valid noise channel.",
+     "role": "Serves as the non-perturbative proof technique establishing the O(n) upper bound on quantum Fisher information for all entangled states when no protected pattern exists.",
+     "intuition": "When sensor levels are discrete and cannot cancel remainders, different sensor eigenstates yield distinct values of the noise remainder at each site. The Gram matrix of these labels is positive definite, so subtracting a small independent dephasing component leaves the remaining matrix positive semidefinite, representing a valid noise channel that cannot increase metrological information.",
+     "reach_for_it_when": "Bounding precision limits or channel capacities in open quantum systems with correlated noise by reducing them to known independent-noise limits.",
+     "quotes": [
+      "A positive semidefinite matrix with ones on the diagonal defines a channel that multiplies a density matrix entry by entry in the basis of the configurations (a Schur multiplier)."
+     ]
+    }
+   ],
+   "claims": [
+    {
+     "claim": "Heisenberg scaling in passive sensing is governed by an arithmetic relation between the noise filter and the sensor level spectrum.",
+     "evidence": "Analytic proof using channel bounds and Schur multiplier matrix decompositions showing linear scaling if and only if no protected repeating pattern exists.",
+     "strength": "shown",
+     "quotes": [
+      "If no such pattern exists, the growth is linear for every entangled input and every measurement."
+     ]
+    }
+   ],
+   "background": "In quantum metrology, correlated noise can sometimes be circumvented using decoherence-free subspaces or noiseless subsystems when the noise possesses spatial or exchange symmetries. However, standard decoherence-free subspaces generally assume identical collective couplings or allow fast dynamical decoupling pulses to tailor effective Hamiltonians.",
+   "why_you": "Directly impacts your work on decoherence-free subspaces and spin ensembles (such as NV centers or dipolar spin systems). It proves that when designing passive sensing schemes against spatially correlated noise, engineering nonlinear coupling terms (like quadratic spin interactions) to achieve irrational level spacings is fundamentally necessary to preserve Heisenberg scaling.",
+   "where_to_look": "Look at Section II and Figure 1 for the pointer-shadow geometric analogy on pentagons, Theorem 1 and Section III.2 for the proof idea, and Appendix A.3 for the rigorous Schur multiplier channel decomposition.",
+   "glossary": [
+    {
+     "term": "Passive sensing",
+     "meaning": "Sensing where sensors remain exposed to fields with fixed positions and time-invariant coupling levels, without active dynamical control pulses or monitoring."
+    },
+    {
+     "term": "Gap",
+     "meaning": "The difference between any two eigenvalues of a sensor's field coupling operator."
+    },
+    {
+     "term": "Filter polynomial",
+     "meaning": "The polynomial defining the finite-range linear combination of independent random Gaussian sources that generates correlated noise across neighboring sites."
+    }
+   ]
+  },
+  "patterns": [
+   {
+    "problem": "Bounding metrological precision under noise",
+    "method": "Canonical generator decomposition with Schur's lemma"
+   }
+  ],
+  "tags": [
+   "quantum sensing",
+   "Heisenberg scaling",
+   "correlated noise",
+   "decoherence-free subspaces",
+   "quantum Fisher information"
+  ],
+  "quiz": {
+   "question": "To prove that no entangled state or ancilla can achieve Heisenberg scaling when a protected pattern is absent, which mathematical method does the paper use to bound the quantum Fisher information?",
+   "options": [
+    "Optimizing matrix product density operators using variational MPS algorithms",
+    "Schur multiplier noise extraction",
+    "Decoupling spatial noise components via randomized Clifford twirling"
+   ],
+   "answer": 1,
+   "explanation": "The author demonstrates that the Gram matrix of remainder labels is strictly positive definite, allowing the extraction of a local independent dephasing channel using Schur multipliers, which bounds the Fisher information to linear scaling for all inputs."
+  },
+  "verdict": {
+   "read_full": "yes",
+   "reason": "Provides a clean, rigorous theorem connecting sensor level algebra, quasicrystal geometry, and the fundamental limits of decoherence-free passive quantum sensing."
+  },
+  "grounding": {
+   "quotes_total": 13,
+   "quotes_verified": 13,
+   "removed": [],
+   "numbers_removed": 0
+  }
+ },
+ {
+  "id": "11ae9ec52777",
+  "paper_id": "arxiv:2612.49829",
+  "date": "2027-01-02",
+  "lane": "world",
+  "lane_label": "Wider quantum world",
+  "title": "Entanglement-assisted conditional non-Hermitian sensing with trapped ions",
+  "authors": [
+   "B. Wang",
+   "W. -F. Yuan",
+   "G. -Y. Ding",
+   "W. -Q. Ding",
+   "H. -J. Du",
+   "J. -C. Li",
+   "F. Zhou",
+   "J. -Q. Zhang",
+   "T. -P. Xiong",
+   "M. Feng"
+  ],
+  "source": "arXiv quant-ph",
+  "editorial": "",
+  "url": "https://arxiv.org/abs/2612.49829",
+  "pdf": "https://arxiv.org/pdf/2612.49829",
+  "arxiv_id": "2612.49829",
+  "doi": "",
+  "image": "https://arxiv.org/html/2612.49829/2612.49829v1/experiment_setup.png",
+  "feed_image": "",
+  "image_caption": "Figure 1: (a) Configuration of the trapped-ion experiment. A static magnetic field (purple arrow) provides the quantization axis. The 729 nm laser drives coherent transitions for quantum logic operations and state evolution, while the 854 nm laser engineers the controlled dissipation. An arbitrary waveform generator (AWG) and an acousto-optic modulator (AOM) enable precise control of the laser pul",
+  "abstract": "Quantum metrology explores the ultimate precision limits allowed by quantum mechanics, enabling next-generation sensing technologies. Quantum entanglement and non-Hermitian dynamics, particularly near exceptional points, have emerged as two powerful but distinct paradigms for advancing quantum metrology. However, whether entanglement can further enhance the dissipation-enabled sensitivity of non-Hermitian systems has remained experimentally unexplored due to its fragility under dissipation. Here, we experimentally demonstrate that entanglement can provide an additional advantage in the conditional quantum Fisher information of a non-Hermitian sensor. Using a trapped-ion platform, we implement non-Hermitian quantum sensing in a minimal entanglement system, i.e., a two-qubit system, enabling a direct comparison between separable and entangled initial states under identical local non-Hermitian evolutions. We show that entanglement enhances the quantum Fisher information relative to an optimized pure-product benchmark within specific interrogation-time windows. This enhancement, observed for both multiplicative and non-multiplicative Hamiltonian parameters, indicates that entanglement is compatible with non-Hermitian sensing and can further improve its conditional sensitivity. We further attribute this enhancement to nonlocal correlations that contribute an inter-qubit covariance term to the parameter-generator variance under non-Hermitian dynamics. The operational metrological gain per initial preparation additionally depends on the survival probability associated with postselection. Our work establishes a framework where quantum correlations and non-Hermitian dynamics can be jointly exploited for enhanced quantum sensing.",
+  "published": "2026-12",
+  "status": "preprint",
+  "basis": "full text",
+  "model": "gemini-flash-latest",
+  "reason": "Trapped-ion experiment showing entanglement can boost conditional quantum Fisher information under non-Hermitian dissipation.",
+  "taste_bonus": 0.0,
+  "seed_cites": [],
+  "by_followed_person": false,
+  "figure_checked": true,
+  "paper_kind": "",
+  "figure_kind": "",
+  "hook": "Two-ion Bell states beat the optimal product benchmark in non-Hermitian sensing",
+  "teaser": "Trapped-ion experiments show initial entanglement can boost conditional quantum Fisher information under purely local non-Hermitian dynamics.",
+  "hook_quotes": [
+   "Here, we experimentally demonstrate that entanglement can provide an additional advantage in the conditional quantum Fisher information of a non-Hermitian sensor."
+  ],
+  "story": [
+   {
+    "text": "Quantum metrology often uses entangled probes to boost estimation precision or non-Hermitian dynamics near exceptional points to steepen parameter responses. However, non-Hermitian sensing relies on dissipation and postselection, which rapidly destroys entanglement. Whether initial quantum correlations can genuinely improve sensitivity during non-Hermitian evolution remained experimentally untested.",
+    "quotes": [
+     "However, whether entanglement can further enhance the dissipation-enabled sensitivity of non-Hermitian systems has remained experimentally unexplored due to its fragility under dissipation."
+    ]
+   },
+   {
+    "text": "Evaluating metrological gains under non-Hermitian dynamics is fundamentally complicated by postselection. When loss channels discard failed trials, a large conditional quantum Fisher information in the surviving state does not automatically translate to more information per initial preparation. Furthermore, an honest test of entanglement must benchmark against the best possible separable state under identical local dynamics, rather than an arbitrary product probe.",
+    "quotes": [
+     "At the same time, any correlation-enabled enhancement should be compared with the best product probe evolving under the same local non-Hermitian dynamics, rather than with a single experimentally convenient product state."
+    ]
+   },
+   {
+    "text": "The authors addressed this by preparing two 40Ca+ ions in either an entangled Bell state or a product superposition before subjecting them to identical, uncoupled non-Hermitian evolutions. Controlled dissipation on each ion was driven via an optical transition without any inter-ion interaction during the sensing phase. They tracked population dynamics and compared the conditional quantum Fisher information of the Bell probe against a point-by-point numerical and analytical optimization over all pure-product inputs.",
+    "quotes": [
+     "Using a trapped-ion platform, we implement non-Hermitian quantum sensing in a minimal entanglement system, i.e., a two-qubit system, enabling a direct comparison between separable and entangled initial states under identical local non-Hermitian evolutions."
+    ]
+   },
+   {
+    "text": "The Bell probe exceeded the optimized pure-product benchmark within specific interrogation-time windows for both multiplicative and non-multiplicative parameters. This conditional enhancement stems from a non-zero covariance between the local non-Hermitian parameter generators, which is strictly zero for separable probes. The researchers emphasize that turning this conditional sensitivity into an unconditional advantage per trial requires factoring in the parameter-dependent survival probability.",
+    "quotes": [
+     "We show that entanglement enhances the quantum Fisher information relative to an optimized pure-product benchmark within specific interrogation-time windows.",
+     "We further attribute this enhancement to nonlocal correlations that contribute an inter-qubit covariance term to the parameter-generator variance under non-Hermitian dynamics."
+    ]
+   }
+  ],
+  "emoji": "🧲",
+  "deep": {
+   "problem": {
+    "text": "The paper investigates whether initial quantum entanglement between two sensor qubits can enhance parameter-estimation precision during non-Hermitian evolution without interactions between the probes during sensing. It aims to separate the true contribution of initial quantum correlations from dynamical correlations while properly comparing the entangled state to the optimal pure-product probe under conditional postselection.",
+    "quotes": [
+     "A natural question is whether these two mechanisms can be combined so that entanglement provides an additional sensing advantage under non-Hermitian evolution.",
+     "Entanglement is introduced only through the initial probe state, allowing the contribution of the initial inter-qubit correlations to be separated from correlations generated by the sensing dynamics."
+    ]
+   },
+   "why_hard": {
+    "text": "Non-Hermitian sensing is inherently conditional because engineered dissipation discards a parameter-dependent fraction of trials. Consequently, normalized states can exhibit high conditional Fisher information that may be offset by low survival probability. Moreover, conventional product probes can have vanishing sensitivity simply by bad choice of basis, demanding a rigorous point-by-point optimization over all separable inputs.",
+    "quotes": [
+     "The central difficulty is that non-Hermitian sensing is intrinsically conditional. Postselection retains only a parameter-dependent fraction of the initial preparations, so a large QFI of the normalized surviving state does not necessarily imply a larger amount of information per initial trial.",
+     "These considerations make entanglement-assisted non-Hermitian sensing both a resource-comparison problem and a postselection problem."
+    ]
+   },
+   "key_idea": {
+    "text": "Under identical local non-Hermitian generators without inter-qubit interactions, the total generator variance splits into local variance terms plus an inter-qubit covariance term. Initial entanglement activates this covariance term, which can be positive and boost the conditional quantum Fisher information beyond what any local pure product state can achieve at that specific interrogation time.",
+    "quotes": [
+     "Expanding Eq. (S3) gives"
+    ]
+   },
+   "results": {
+    "text": "A two-ion Bell state was generated with a corrected fidelity of 99.6(1)%. Under local non-Hermitian driving (with drive strength s = 2pi x 50 kHz and dissipation parameter alpha = pi/10 in the exact PT-symmetric phase), the Bell probe exceeded the optimized pure-product benchmark within specific interrogation-time windows. For the multiplicative parameter s, the fixed-input upper envelope yielded an advantage ratio of 1.279 over the best fixed product state.",
+    "quotes": [
+     "The entangled state is generated using the Mølmer–Sørensen (MS) gate with a corrected fidelity of 99.6(1)%"
+    ]
+   },
+   "assumptions": {
+    "text": "The analysis assumes local identical non-Hermitian channels on both ions without cross-talk or interaction during sensing, pure state inputs, and postselection that retains only events where both ions remain in the computational subspace.",
+    "quotes": [
+     "The same 729 nm coherent drive and 854 nm dissipation scheme address both ions, and no inter-ion interaction is introduced during sensing."
+    ]
+   },
+   "limitations": {
+    "text": "The advantage over the optimized benchmark only appears in specific time intervals rather than at all times. Furthermore, the work evaluates conditional quantum Fisher information rather than total Fisher information per initial trial, which must account for the parameter-dependent probability of surviving postselection.",
+    "quotes": [
+     "Because the product optimum and Bell response vary with time, the Bell probe need not exceed the benchmark at every interrogation time.",
+     "Evaluating the second term in Eq. (S11) experimentally requires the derivative of survival with respect to the estimated parameter, which is not fixed by a single time trace at one parameter value."
+    ]
+   },
+   "methods": [
+    {
+     "name": "Non-Hermitian parameter-generator variance",
+     "what": "Calculates the conditional quantum Fisher information of a postselected normalized state as the variance of the non-Hermitian evolution generator.",
+     "role": "Evaluates the theoretical metrological sensitivity for both multiplicative and non-multiplicative parameters and splits it into single-qubit variances and inter-qubit covariance.",
+     "intuition": "By expressing the generator as the logarithmic derivative of the non-unitary evolution operator, one can directly map state sensitivity under postselection into an operator variance in the surviving state.",
+     "reach_for_it_when": "Bounding metrological sensitivity in open or postselected quantum systems evolving under non-unitary Hamiltonians.",
+     "quotes": [
+      "Considering our system to be governed by a non-Hermitian Hamiltonian, we adopt an approach based on the generator of the parameter of interest."
+     ]
+    },
+    {
+     "name": "Pointwise pure-product benchmark optimization",
+     "what": "Maximizes the conditional quantum Fisher information over all pure single-qubit product input states independently at each interrogation time.",
+     "role": "Provides a rigorous separable baseline to ensure that any observed entanglement enhancement is not an artifact of an arbitrarily chosen product state.",
+     "intuition": "Since the local generator variances vary with the input state orientation and phase, testing against a single static product state can falsely indicate an entanglement advantage.",
+     "reach_for_it_when": "Demonstrating quantum metrological advantage in multi-qubit systems under non-standard, dissipative, or non-unitary channels.",
+     "quotes": [
+      "We consequently optimize the conditional QFI point by point over all pure product inputs.",
+      "This is an optimized pure-product benchmark; no optimization over mixed separable inputs is claimed."
+     ]
+    }
+   ],
+   "claims": [
+    {
+     "claim": "Entanglement provides a conditional metrological enhancement over the optimal pure-product benchmark in non-Hermitian sensing.",
+     "evidence": "Experimental population dynamics and model calculations show that the Bell state outperforms the pointwise-optimized pure-product QFI in designated time windows for both parameters.",
+     "strength": "shown",
+     "quotes": [
+      "We show that entanglement enhances the quantum Fisher information relative to an optimized pure-product benchmark within specific interrogation-time windows."
+     ]
+    },
+    {
+     "claim": "The conditional advantage arises from non-local covariance between local parameter generators.",
+     "evidence": "The multi-qubit generator variance was expanded into local terms and an inter-qubit covariance, with the covariance vanishing identically for product states.",
+     "strength": "shown",
+     "quotes": [
+      "This enhancement is associated with the nonlocal covariance between the local parameter generators, which is absent for product probes."
+     ]
+    },
+    {
+     "claim": "The demonstrated enhancement is proven on a per-initial-preparation basis.",
+     "evidence": "The authors explicitly note that their experimental data only establish conditional sensitivity; determining information per initial preparation requires the parameter derivative of the survival probability, which was not measured here.",
+     "strength": "claimed",
+     "quotes": [
+      "We therefore keep the conditional comparison of the measured probes distinct from a complete experimental claim of advantage per initial preparation."
+     ]
+    }
+   ],
+   "background": "In quantum metrology, non-Hermitian Hamiltonians are typically engineered by coupling a target transition to an auxiliary dissipative level and postselecting against decay. The quantum Fisher information sets the fundamental lower bound on parameter variance via the quantum Cramér-Rao bound.",
+   "why_you": "This paper is relevant because it directly explores the survival and utility of multi-qubit quantum correlations under controlled non-unitary open-system dynamics, a central theme in dissipative sensing and non-Markovian resource theory.",
+   "where_to_look": "Start with Figure 1 for the experimental level scheme and effective Hamiltonian, then examine Figure 3 and Section S1.5 for the pointwise comparison between the Bell probe and the optimized separable benchmark.",
+   "glossary": [
+    {
+     "term": "Exceptional point",
+     "meaning": "A singularity in a non-Hermitian system where both eigenvalues and their corresponding eigenvectors coalesce."
+    },
+    {
+     "term": "Conditional QFI",
+     "meaning": "The quantum Fisher information calculated on the normalized state conditioned on survival in the computational subspace."
+    },
+    {
+     "term": "PT symmetry",
+     "meaning": "Parity-time symmetry, an invariance under joint spatial inversion and time reversal that allows non-Hermitian Hamiltonians to exhibit purely real spectra below a critical threshold."
+    }
+   ]
+  },
+  "patterns": [
+   {
+    "problem": "Bounding metrological precision under noise",
+    "method": "Non-Hermitian parameter-generator variance"
+   },
+   {
+    "problem": "Bounding metrological precision under noise",
+    "method": "Pointwise pure-product benchmark optimization"
+   }
+  ],
+  "tags": [
+   "quantum metrology",
+   "trapped ions",
+   "non-Hermitian physics",
+   "quantum Fisher information",
+   "entanglement"
+  ],
+  "quiz": {
+   "question": "To prove that an entangled two-ion state genuinely improves parameter estimation during uncoupled non-Hermitian evolution, what baseline did the authors construct to avoid unfair comparisons against suboptimal separable states?",
+   "options": [
+    "Pointwise pure-product benchmark optimization",
+    "Random-layer pulse parametrization",
+    "Factorized running-sum recursion"
+   ],
+   "answer": 0,
+   "explanation": "The authors optimized the conditional quantum Fisher information point by point over all pure single-qubit product states at each interrogation time to form an optimal separable benchmark."
+  },
+  "verdict": {
+   "read_full": "maybe",
+   "reason": "Read the theory and benchmarking sections if you want to see how to properly formulate Fisher information comparisons under postselected non-Hermitian channels."
+  },
+  "grounding": {
+   "quotes_total": 26,
+   "quotes_verified": 21,
+   "removed": [],
+   "numbers_removed": 0
+  }
+ }
+]
